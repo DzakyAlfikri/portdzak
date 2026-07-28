@@ -145,7 +145,13 @@ export default function FotoVideoGallery() {
               onClick={() => window.open(video.videoUrl, '_blank')}
             >
               <div className="fv-video-thumb-wrap">
-                <img src={video.thumbnail} alt={video.title} loading="lazy" className="fv-video-thumb" />
+                {video.thumbnail ? (
+                  <img src={video.thumbnail} alt={video.title} loading="lazy" className="fv-video-thumb" />
+                ) : (
+                  <div className="fv-video-thumb-placeholder">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                  </div>
+                )}
                 <div className="fv-video-play-overlay">
                   <div className="fv-play-btn">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">

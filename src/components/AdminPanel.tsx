@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { getProjects, saveProjects } from '../firebase/services'
 import './AdminPanel.css'
 
@@ -41,6 +41,12 @@ interface VideoItem {
 }
 
 type AdminTab = 'foto-video' | 'desain' | 'website'
+
+function getThumbnail(url: string): string {
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/)
+  if (yt) return `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg`
+  return ''
+}
 
 export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [locked, setLocked] = useState(true)
@@ -86,17 +92,9 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
     }).catch(() => {}).finally(() => setLoaded(true))
   }, [])
 
-  // Debounced save to Firestore (only after initial load)
-  const saving = useRef(false)
   useEffect(() => {
     if (!loaded) return
-    if (saving.current) return
-    saving.current = true
-    const timer = setTimeout(() => {
-      saveProjects({ photos, videos, designs, websites }).catch(console.error)
-      saving.current = false
-    }, 500)
-    return () => { clearTimeout(timer); saving.current = false }
+    saveProjects({ photos, videos, designs, websites }).catch(console.error)
   }, [photos, videos, designs, websites, loaded])
 
   /* ── FOTO & VIDEO FORM ── */
@@ -123,13 +121,16 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   const handleFvSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!fvTitle || !fvSrc) { alert('Isi Judul dan Gambar!'); return }
     if (fvType === 'foto') {
+      if (!fvTitle || !fvSrc) { alert('Isi Judul dan Gambar!'); return }
       setPhotos([{ id: 'p_' + Date.now(), title: fvTitle, category: fvCategory, src: fvSrc, date: new Date().getFullYear().toString(), description: fvDesc, aspect: fvAspect }, ...photos])
+      setFvTitle(''); setFvSrc(''); setFvDesc('')
     } else {
-      setVideos([{ id: 'v_' + Date.now(), title: fvTitle, category: fvCategory, duration: fvDuration, thumbnail: fvSrc, videoUrl: fvVideoUrl || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', description: fvDesc }, ...videos])
+      if (!fvTitle || !fvVideoUrl) { alert('Isi Judul dan URL Video!'); return }
+      const thumb = fvSrc || getThumbnail(fvVideoUrl)
+      setVideos([{ id: 'v_' + Date.now(), title: fvTitle, category: fvCategory, duration: fvDuration, thumbnail: thumb, videoUrl: fvVideoUrl, description: fvDesc }, ...videos])
+      setFvTitle(''); setFvSrc(''); setFvVideoUrl(''); setFvDesc('')
     }
-    setFvTitle(''); setFvSrc(''); setFvVideoUrl(''); setFvDesc('')
   }
 
   /* ── DESAIN FORM ── */
@@ -277,33 +278,42 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 <label>Judul</label>
                 <input type="text" required placeholder="Judul proyek..." value={fvTitle} onChange={e => setFvTitle(e.target.value)} />
               </div>
-              <div className="admin-form-group">
-                <label>{fvType === 'foto' ? 'Gambar (file / URL)' : 'Thumbnail (file / URL)'}</label>
-                <input type="file" accept="image/*" onChange={handleFvFile} />
-                <input type="text" placeholder="Atau URL gambar..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
-                {fvSrc && <img src={fvSrc} alt="preview" className="admin-preview" />}
-              </div>
               {fvType === 'foto' ? (
-                <div className="admin-form-group">
-                  <label>Aspect Ratio (Masonry)</label>
-                  <select value={fvAspect} onChange={e => setFvAspect(e.target.value as any)}>
-                    <option value="tall">Tall (3:4)</option>
-                    <option value="portrait">Portrait</option>
-                    <option value="square">Square (1:1)</option>
-                    <option value="wide">Wide</option>
-                  </select>
-                </div>
+                <>
+                  <div className="admin-form-group">
+                    <label>Gambar (file / URL)</label>
+                    <input type="file" accept="image/*" onChange={handleFvFile} />
+                    <input type="text" placeholder="Atau URL gambar..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
+                    {fvSrc && <img src={fvSrc} alt="preview" className="admin-preview" />}
+                  </div>
+                  <div className="admin-form-group">
+                    <label>Aspect Ratio (Masonry)</label>
+                    <select value={fvAspect} onChange={e => setFvAspect(e.target.value as any)}>
+                      <option value="tall">Tall (3:4)</option>
+                      <option value="portrait">Portrait</option>
+                      <option value="square">Square (1:1)</option>
+                      <option value="wide">Wide</option>
+                    </select>
+                  </div>
+                </>
               ) : (
-                <div className="admin-form-row">
-                  <div className="admin-form-group">
-                    <label>Durasi</label>
-                    <input type="text" placeholder="02:30" value={fvDuration} onChange={e => setFvDuration(e.target.value)} />
+                <>
+                  <div className="admin-form-row">
+                    <div className="admin-form-group">
+                      <label>URL Video *</label>
+                      <input type="text" required placeholder="https://youtube.com/... atau https://...mp4" value={fvVideoUrl} onChange={e => setFvVideoUrl(e.target.value)} />
+                    </div>
+                    <div className="admin-form-group">
+                      <label>Durasi</label>
+                      <input type="text" placeholder="02:30" value={fvDuration} onChange={e => setFvDuration(e.target.value)} />
+                    </div>
                   </div>
                   <div className="admin-form-group">
-                    <label>URL Video (MP4)</label>
-                    <input type="text" placeholder="https://..." value={fvVideoUrl} onChange={e => setFvVideoUrl(e.target.value)} />
+                    <label>Cover (opsional, auto dari YouTube kalau kosong)</label>
+                    <input type="text" placeholder="URL cover..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} />
+                    {fvSrc && <img src={fvSrc} alt="preview" className="admin-preview" />}
                   </div>
-                </div>
+                </>
               )}
               <div className="admin-form-group">
                 <label>Deskripsi</label>
