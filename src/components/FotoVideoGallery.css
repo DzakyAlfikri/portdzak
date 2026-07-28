@@ -445,17 +445,6 @@
   object-fit: contain;
 }
 
-.fv-video-player-wrap {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #000;
-}
-
-.fv-modal-video {
-  width: 100%;
-  height: 100%;
-}
-
 .fv-lightbox-details {
   padding: 1.5rem 2rem;
   background: #121212;

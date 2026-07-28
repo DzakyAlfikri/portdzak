@@ -41,7 +41,7 @@ export default function FotoVideoGallery() {
 
   // Lightbox / Modal States
   const [activePhoto, setActivePhoto] = useState<PhotoItem | null>(null)
-  const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null)
+
 
   // Categories filter
   const photoCategories = ['Semua', 'Dokumentasi', 'Portrait', 'Event', 'Street', 'Nature', 'Lifestyle']
@@ -142,7 +142,7 @@ export default function FotoVideoGallery() {
             <div
               key={video.id}
               className="fv-video-card"
-              onClick={() => setActiveVideo(video)}
+              onClick={() => window.open(video.videoUrl, '_blank')}
             >
               <div className="fv-video-thumb-wrap">
                 <img src={video.thumbnail} alt={video.title} loading="lazy" className="fv-video-thumb" />
@@ -187,33 +187,7 @@ export default function FotoVideoGallery() {
         </div>
       )}
 
-      {/* ── VIDEO PLAYER MODAL ── */}
-      {activeVideo && (
-        <div className="fv-lightbox-backdrop" onClick={() => setActiveVideo(null)}>
-          <div className="fv-lightbox-content video-modal" onClick={e => e.stopPropagation()}>
-            <button className="fv-lightbox-close" onClick={() => setActiveVideo(null)}>✕</button>
-            <div className="fv-video-player-wrap">
-              <video
-                src={activeVideo.videoUrl}
-                controls
-                autoPlay
-                className="fv-modal-video"
-                poster={activeVideo.thumbnail}
-              />
-            </div>
-            <div className="fv-lightbox-details">
-              <div className="fv-lightbox-header">
-                <span className="fv-card-tag">{activeVideo.category}</span>
-                <span className="fv-duration-badge">{activeVideo.duration}</span>
-              </div>
-              <h2 className="fv-lightbox-title">{activeVideo.title}</h2>
-              {activeVideo.description && (
-                <p className="fv-lightbox-desc">{activeVideo.description}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+
 
     </div>
   )
