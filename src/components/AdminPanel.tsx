@@ -73,6 +73,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [videos, setVideos] = useState<VideoItem[]>([])
   const [designs, setDesigns] = useState<DesignProject[]>([])
   const [websites, setWebsites] = useState<WebsiteProject[]>([])
+  const [loaded, setLoaded] = useState(false)
 
   // Load from Firestore on mount
   useEffect(() => {
@@ -82,12 +83,13 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       if (data.videos) setVideos(data.videos)
       if (data.designs) setDesigns(data.designs)
       if (data.websites) setWebsites(data.websites)
-    }).catch(() => {})
+    }).catch(() => {}).finally(() => setLoaded(true))
   }, [])
 
-  // Debounced save to Firestore
+  // Debounced save to Firestore (only after initial load)
   const saving = useRef(false)
   useEffect(() => {
+    if (!loaded) return
     if (saving.current) return
     saving.current = true
     const timer = setTimeout(() => {
@@ -95,7 +97,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       saving.current = false
     }, 500)
     return () => { clearTimeout(timer); saving.current = false }
-  }, [photos, videos, designs, websites])
+  }, [photos, videos, designs, websites, loaded])
 
   /* ── FOTO & VIDEO FORM ── */
   const [fvType, setFvType] = useState<'foto' | 'video'>('foto')
