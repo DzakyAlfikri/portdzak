@@ -41,6 +41,7 @@ export default function FotoVideoGallery() {
 
   // Lightbox / Modal States
   const [activePhoto, setActivePhoto] = useState<PhotoItem | null>(null)
+  const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null)
 
 
   // Categories filter
@@ -142,7 +143,7 @@ export default function FotoVideoGallery() {
             <div
               key={video.id}
               className="fv-video-card"
-              onClick={() => window.open(video.videoUrl, '_blank')}
+              onClick={() => setActiveVideo(video)}
             >
               <div className="fv-video-thumb-wrap">
                 {video.thumbnail ? (
@@ -194,6 +195,44 @@ export default function FotoVideoGallery() {
       )}
 
 
+
+      {/* ── VIDEO MODAL ── */}
+      {activeVideo && (
+        <div className="fv-lightbox-backdrop" onClick={() => setActiveVideo(null)}>
+          <div className="fv-video-modal" onClick={e => e.stopPropagation()}>
+            <button className="fv-lightbox-close" onClick={() => setActiveVideo(null)} aria-label="Tutup">✕</button>
+            <div className="fv-video-modal-media" onClick={() => window.open(activeVideo.videoUrl, '_blank')}>
+              {activeVideo.thumbnail ? (
+                <img src={activeVideo.thumbnail} alt={activeVideo.title} className="fv-video-modal-thumb" />
+              ) : (
+                <div className="fv-video-thumb-placeholder">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                </div>
+              )}
+              <div className="fv-video-play-overlay">
+                <div className="fv-play-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div className="fv-lightbox-details">
+              <div className="fv-lightbox-header">
+                <span className="fv-card-tag">{activeVideo.category}</span>
+                <span className="fv-modal-duration">{activeVideo.duration}</span>
+              </div>
+              <h2 className="fv-lightbox-title">{activeVideo.title}</h2>
+              {activeVideo.description && (
+                <p className="fv-lightbox-desc">{activeVideo.description}</p>
+              )}
+              <a href={activeVideo.videoUrl} target="_blank" rel="noopener noreferrer" className="fv-video-modal-link-btn">
+                ▶ Buka Video
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   )

@@ -17,6 +17,7 @@ interface WebsiteProject {
   title: string
   cat: string
   img: string
+  year?: string
   desc: string
 }
 
@@ -46,6 +47,38 @@ function getThumbnail(url: string): string {
   const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/)
   if (yt) return `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg`
   return ''
+}
+
+function compressImage(file: File, maxDim = 1280, quality = 0.75): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
+        const w = Math.max(1, Math.round(img.width * scale))
+        const h = Math.max(1, Math.round(img.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { reject(new Error('Canvas tidak didukung')); return }
+        ctx.drawImage(img, 0, 0, w, h)
+        let out: string
+        try {
+          out = canvas.toDataURL('image/webp', quality)
+        } catch {
+          out = canvas.toDataURL('image/jpeg', quality)
+        }
+        if (out.length > 400000) out = canvas.toDataURL('image/jpeg', 0.6)
+        resolve(out)
+      }
+      img.onerror = () => reject(new Error('Gagal membaca gambar'))
+      img.src = reader.result as string
+    }
+    reader.onerror = () => reject(new Error('Gagal membaca file'))
+    reader.readAsDataURL(file)
+  })
 }
 
 export default function AdminPanel({ onBack }: { onBack: () => void }) {
@@ -80,6 +113,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [designs, setDesigns] = useState<DesignProject[]>([])
   const [websites, setWebsites] = useState<WebsiteProject[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [editing, setEditing] = useState<{ type: 'photo' | 'video' | 'design' | 'website'; id: string } | null>(null)
 
   // Load from Firestore on mount
   useEffect(() => {
@@ -110,24 +144,70 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const photoCats = ['Dokumentasi', 'Portrait', 'Event', 'Street', 'Nature', 'Lifestyle']
   const videoCats = ['Aftermovie', 'Cinematic', 'Commercial', 'Dokumenter', 'Teaser', 'Company Profile']
 
-  const handleFvFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [uploading, setUploading] = useState(false)
+
+  const handleFvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onloadend = () => setFvSrc(reader.result as string)
-      reader.readAsDataURL(file)
+    if (!file) return
+    setUploading(true)
+    try {
+      const dataUrl = await compressImage(file)
+      setFvSrc(dataUrl)
+    } catch (err: any) {
+      alert('Gagal memproses gambar: ' + err.message)
+    } finally {
+      e.target.value = ''
+      setUploading(false)
     }
+  }
+
+  const startEditPhoto = (p: PhotoItem) => {
+    setEditing({ type: 'photo', id: p.id })
+    setFvType('foto')
+    setFvTitle(p.title)
+    setFvCategory(p.category)
+    setFvSrc(p.src)
+    setFvAspect(p.aspect || 'portrait')
+    setFvDesc(p.description || '')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const startEditVideo = (v: VideoItem) => {
+    setEditing({ type: 'video', id: v.id })
+    setFvType('video')
+    setFvTitle(v.title)
+    setFvCategory(v.category)
+    setFvSrc(v.thumbnail)
+    setFvDuration(v.duration)
+    setFvVideoUrl(v.videoUrl)
+    setFvDesc(v.description || '')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const cancelEdit = () => {
+    setEditing(null)
+    setFvTitle(''); setFvSrc(''); setFvVideoUrl(''); setFvDesc('')
   }
 
   const handleFvSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (fvType === 'foto') {
       if (!fvTitle || !fvSrc) { alert('Isi Judul dan Gambar!'); return }
+      if (editing?.type === 'photo') {
+        setPhotos(photos.map(p => p.id === editing.id ? { ...p, title: fvTitle, category: fvCategory, src: fvSrc, description: fvDesc, aspect: fvAspect } : p))
+        cancelEdit()
+        return
+      }
       setPhotos([{ id: 'p_' + Date.now(), title: fvTitle, category: fvCategory, src: fvSrc, date: new Date().getFullYear().toString(), description: fvDesc, aspect: fvAspect }, ...photos])
       setFvTitle(''); setFvSrc(''); setFvDesc('')
     } else {
       if (!fvTitle || !fvVideoUrl) { alert('Isi Judul dan URL Video!'); return }
       const thumb = fvSrc || getThumbnail(fvVideoUrl)
+      if (editing?.type === 'video') {
+        setVideos(videos.map(v => v.id === editing.id ? { ...v, title: fvTitle, category: fvCategory, duration: fvDuration, thumbnail: thumb, videoUrl: fvVideoUrl, description: fvDesc } : v))
+        cancelEdit()
+        return
+      }
       setVideos([{ id: 'v_' + Date.now(), title: fvTitle, category: fvCategory, duration: fvDuration, thumbnail: thumb, videoUrl: fvVideoUrl, description: fvDesc }, ...videos])
       setFvTitle(''); setFvSrc(''); setFvVideoUrl(''); setFvDesc('')
     }
@@ -140,14 +220,43 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [dDesc, setDDesc] = useState('')
   const dCats = ['Branding', 'Social Media', 'Graphic Design', 'Illustration', 'Typography']
 
-  const handleDFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) { const r = new FileReader(); r.onloadend = () => setDImg(r.result as string); r.readAsDataURL(file) }
+    if (!file) return
+    setUploading(true)
+    try {
+      const dataUrl = await compressImage(file)
+      setDImg(dataUrl)
+    } catch (err: any) {
+      alert('Gagal memproses gambar: ' + err.message)
+    } finally {
+      e.target.value = ''
+      setUploading(false)
+    }
+  }
+
+  const startEditDesign = (d: DesignProject) => {
+    setEditing({ type: 'design', id: d.id })
+    setDTitle(d.title)
+    setDCat(d.cat)
+    setDImg(d.img)
+    setDDesc(d.desc)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const cancelEditDesign = () => {
+    setEditing(null)
+    setDTitle(''); setDImg(''); setDDesc('')
   }
 
   const handleDSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!dTitle || !dImg) { alert('Isi Judul dan Gambar!'); return }
+    if (editing?.type === 'design') {
+      setDesigns(designs.map(d => d.id === editing.id ? { ...d, title: dTitle, cat: dCat, img: dImg, desc: dDesc } : d))
+      cancelEditDesign()
+      return
+    }
     setDesigns([{ id: 'd_' + Date.now(), title: dTitle, cat: dCat, img: dImg, desc: dDesc }, ...designs])
     setDTitle(''); setDImg(''); setDDesc('')
   }
@@ -156,19 +265,50 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [wTitle, setWTitle] = useState('')
   const [wCat, setWCat] = useState('Web Development')
   const [wImg, setWImg] = useState('')
+  const [wYear, setWYear] = useState('')
   const [wDesc, setWDesc] = useState('')
   const wCats = ['Web Development', 'UI/UX Design', 'Frontend', 'Full Stack', 'Mobile']
 
-  const handleWFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleWFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) { const r = new FileReader(); r.onloadend = () => setWImg(r.result as string); r.readAsDataURL(file) }
+    if (!file) return
+    setUploading(true)
+    try {
+      const dataUrl = await compressImage(file)
+      setWImg(dataUrl)
+    } catch (err: any) {
+      alert('Gagal memproses gambar: ' + err.message)
+    } finally {
+      e.target.value = ''
+      setUploading(false)
+    }
+  }
+
+  const startEditWebsite = (w: WebsiteProject) => {
+    setEditing({ type: 'website', id: w.id })
+    setWTitle(w.title)
+    setWCat(w.cat)
+    setWImg(w.img)
+    setWYear(w.year || '')
+    setWDesc(w.desc)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const cancelEditWebsite = () => {
+    setEditing(null)
+    setWTitle(''); setWImg(''); setWYear(''); setWDesc('')
   }
 
   const handleWSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!wTitle || !wImg) { alert('Isi Judul dan Gambar!'); return }
-    setWebsites([{ id: 'w_' + Date.now(), title: wTitle, cat: wCat, img: wImg, desc: wDesc }, ...websites])
-    setWTitle(''); setWImg(''); setWDesc('')
+    if (editing?.type === 'website') {
+      setWebsites(websites.map(w => w.id === editing.id ? { ...w, title: wTitle, cat: wCat, img: wImg, year: wYear, desc: wDesc } : w))
+      cancelEditWebsite()
+      return
+    }
+    setWebsites([{ id: 'w_' + Date.now(), title: wTitle, cat: wCat, img: wImg, year: wYear, desc: wDesc }, ...websites])
+    setWTitle(''); setWImg(''); setWYear(''); setWDesc('')
   }
 
   /* ── GLOBAL ACTIONS ── */
@@ -309,8 +449,9 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                     </div>
                   </div>
                   <div className="admin-form-group">
-                    <label>Cover (opsional, auto dari YouTube kalau kosong)</label>
-                    <input type="text" placeholder="URL cover..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} />
+                    <label>Cover (file / URL, opsional, auto dari YouTube kalau kosong)</label>
+                    <input type="file" accept="image/*" onChange={handleFvFile} />
+                    <input type="text" placeholder="Atau URL cover..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
                     {fvSrc && <img src={fvSrc} alt="preview" className="admin-preview" />}
                   </div>
                 </>
@@ -319,7 +460,12 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 <label>Deskripsi</label>
                 <textarea rows={3} placeholder="Deskripsi..." value={fvDesc} onChange={e => setFvDesc(e.target.value)} />
               </div>
-              <button type="submit" className="admin-submit">+ Tambah Proyek</button>
+              <div className="admin-form-actions">
+                {editing && (editing.type === 'photo' || editing.type === 'video') && (
+                  <button type="button" className="admin-cancel" onClick={cancelEdit}>✕ Batal Edit</button>
+                )}
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? '⏳ Memproses gambar...' : editing ? '💾 Simpan Perubahan' : '+ Tambah Proyek'}</button>
+              </div>
             </form>
 
             <div className="admin-list">
@@ -329,6 +475,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                   <div key={p.id} className="admin-item">
                     <img src={p.src} alt={p.title} />
                     <div><strong>{p.title}</strong><span>{p.category}</span></div>
+                    <button className="admin-edit-btn" onClick={() => startEditPhoto(p)}>Edit</button>
                     <button onClick={() => setPhotos(photos.filter(x => x.id !== p.id))}>Hapus</button>
                   </div>
                 ))}
@@ -339,6 +486,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                   <div key={v.id} className="admin-item">
                     <img src={v.thumbnail} alt={v.title} />
                     <div><strong>{v.title}</strong><span>{v.category} ({v.duration})</span></div>
+                    <button className="admin-edit-btn" onClick={() => startEditVideo(v)}>Edit</button>
                     <button onClick={() => setVideos(videos.filter(x => x.id !== v.id))}>Hapus</button>
                   </div>
                 ))}
@@ -371,7 +519,12 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 <label>Deskripsi</label>
                 <textarea rows={3} placeholder="Deskripsi..." value={dDesc} onChange={e => setDDesc(e.target.value)} />
               </div>
-              <button type="submit" className="admin-submit">+ Tambah Proyek</button>
+              <div className="admin-form-actions">
+                {editing?.type === 'design' && (
+                  <button type="button" className="admin-cancel" onClick={cancelEditDesign}>✕ Batal Edit</button>
+                )}
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? '⏳ Memproses gambar...' : editing?.type === 'design' ? '💾 Simpan Perubahan' : '+ Tambah Proyek'}</button>
+              </div>
             </form>
 
             <div className="admin-list">
@@ -381,6 +534,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                   <div key={d.id} className="admin-item">
                     <img src={d.img} alt={d.title} />
                     <div><strong>{d.title}</strong><span>{d.cat}</span></div>
+                    <button className="admin-edit-btn" onClick={() => startEditDesign(d)}>Edit</button>
                     <button onClick={() => setDesigns(designs.filter(x => x.id !== d.id))}>Hapus</button>
                   </div>
                 ))}
@@ -404,6 +558,10 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 </select>
               </div>
               <div className="admin-form-group">
+                <label>Tahun</label>
+                <input type="text" placeholder="contoh: 2026" value={wYear} onChange={e => setWYear(e.target.value)} />
+              </div>
+              <div className="admin-form-group">
                 <label>Gambar (file / URL)</label>
                 <input type="file" accept="image/*" onChange={handleWFile} />
                 <input type="text" placeholder="Atau URL gambar..." value={wImg} onChange={e => setWImg(e.target.value)} style={{ marginTop: 8 }} />
@@ -413,7 +571,12 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 <label>Deskripsi</label>
                 <textarea rows={3} placeholder="Deskripsi..." value={wDesc} onChange={e => setWDesc(e.target.value)} />
               </div>
-              <button type="submit" className="admin-submit">+ Tambah Proyek</button>
+              <div className="admin-form-actions">
+                {editing?.type === 'website' && (
+                  <button type="button" className="admin-cancel" onClick={cancelEditWebsite}>✕ Batal Edit</button>
+                )}
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? '⏳ Memproses gambar...' : editing?.type === 'website' ? '💾 Simpan Perubahan' : '+ Tambah Proyek'}</button>
+              </div>
             </form>
 
             <div className="admin-list">
@@ -422,7 +585,8 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 {websites.map(w => (
                   <div key={w.id} className="admin-item">
                     <img src={w.img} alt={w.title} />
-                    <div><strong>{w.title}</strong><span>{w.cat}</span></div>
+                    <div><strong>{w.title}</strong><span>{w.cat}{w.year ? ` · ${w.year}` : ''}</span></div>
+                    <button className="admin-edit-btn" onClick={() => startEditWebsite(w)}>Edit</button>
                     <button onClick={() => setWebsites(websites.filter(x => x.id !== w.id))}>Hapus</button>
                   </div>
                 ))}

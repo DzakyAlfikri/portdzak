@@ -17,6 +17,7 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
   const [designs, setDesigns] = useState<any[]>([])
   const [websites, setWebsites] = useState<any[]>([])
   const [fvCount, setFvCount] = useState(0)
+  const [activeWebsite, setActiveWebsite] = useState<any | null>(null)
 
   useEffect(() => {
     getProjects().then(data => {
@@ -71,14 +72,16 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
           {page === 'website' && (
             <div className="generic-grid">
               {websites.map((item: any, i: number) => (
-                <div key={item.id || i} className="generic-card">
+                <div key={item.id || i} className="generic-card generic-card-clickable" onClick={() => setActiveWebsite(item)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setActiveWebsite(item) }}>
                   <div className="generic-card-img-wrap">
                     <img src={item.img} alt={item.title} className="generic-card-img" />
                     <span className="generic-card-tag">{item.cat}</span>
+                    {item.year && <span className="generic-card-year">{item.year}</span>}
+                    <span className="generic-card-view">Lihat Detail</span>
                   </div>
                   <div className="generic-card-body">
-                    <h3 className="generic-card-title">{item.title}</h3>
-                    <p className="generic-card-desc">{item.desc}</p>
+                    <h3 className="generic-card-title generic-card-title--clamp">{item.title}</h3>
+                    <p className="generic-card-desc generic-card-desc--clamp">{item.desc}</p>
                   </div>
                 </div>
               ))}
@@ -86,6 +89,25 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
           )}
         </div>
       </section>
+
+      {activeWebsite && (
+        <div className="web-modal-backdrop" onClick={() => setActiveWebsite(null)}>
+          <div className="web-modal-card" onClick={e => e.stopPropagation()}>
+            <button className="web-modal-close" onClick={() => setActiveWebsite(null)} aria-label="Tutup">✕</button>
+            <div className="web-modal-img-wrap">
+              <img src={activeWebsite.img} alt={activeWebsite.title} className="web-modal-img" />
+            </div>
+            <div className="web-modal-content">
+              <div className="web-modal-badges">
+                <span className="web-modal-tag">{activeWebsite.cat}</span>
+                {activeWebsite.year && <span className="web-modal-year">{activeWebsite.year}</span>}
+              </div>
+              <h2 className="web-modal-title">{activeWebsite.title}</h2>
+              <p className="web-modal-desc">{activeWebsite.desc}</p>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
