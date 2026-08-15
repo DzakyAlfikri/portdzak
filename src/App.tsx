@@ -6,7 +6,9 @@ import ProfileCard from './ProfileCard'
 import ExperienceSection from './components/ExperienceSection'
 import FotoVideoGallery from './components/FotoVideoGallery'
 import AdminPanel from './components/AdminPanel'
+import LanguageToggle from './components/LanguageToggle'
 import { getProjects } from './firebase/services'
+import { useLanguage } from './i18n'
 import './App.css'
 
 // ── Page type ────────────────────────────────────────────
@@ -14,6 +16,7 @@ type Page = 'home' | 'foto-video' | 'desain-content' | 'website' | 'admin'
 
 // ── Category Page Component ───────────────────────────────
 function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>; onBack: () => void }) {
+  const { t } = useLanguage()
   const [designs, setDesigns] = useState<any[]>([])
   const [websites, setWebsites] = useState<any[]>([])
   const [fvCount, setFvCount] = useState(0)
@@ -31,9 +34,9 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
   }, [])
 
   const info: Record<string, { title: string; sub: string; count: string }> = {
-    'foto-video':     { title: 'Foto & Video',      sub: 'Photography · Videography · Video Editing', count: `${fvCount} Proyek` },
-    'desain-content': { title: 'Desain & Content',  sub: 'Graphic Design · Branding · Social Media',  count: `${designs.length} Proyek` },
-    'website':        { title: 'Website',            sub: 'UI/UX Design · Frontend · Development',     count: `${websites.length} Proyek` },
+    'foto-video':     { title: t.work.catFotoLabel, sub: t.work.catFotoSub, count: `${fvCount} ${t.cat.projects}` },
+    'desain-content': { title: t.work.catDesignLabel, sub: t.work.catDesignSub, count: `${designs.length} ${t.cat.projects}` },
+    'website':        { title: t.work.catWebLabel, sub: t.work.catWebSub, count: `${websites.length} ${t.cat.projects}` },
   }
   const current = info[page]
 
@@ -41,10 +44,15 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
     <main id="portfolio-root">
       <section className="catpage-hero">
         <div className="container">
-          <button className="catpage-hero-back" onClick={onBack}>←</button>
-          <p className="catpage-eyebrow">{current.count}</p>
-          <h1 className="catpage-title">{current.title}</h1>
-          <p className="catpage-sub">{current.sub}</p>
+          <button className="catpage-hero-back" onClick={onBack} aria-label={t.cat.backAria}>←</button>
+          <div className="catpage-hero-top">
+            <div>
+              <p className="catpage-eyebrow">{current.count}</p>
+              <h1 className="catpage-title">{current.title}</h1>
+              <p className="catpage-sub">{current.sub}</p>
+            </div>
+            <LanguageToggle className="light" />
+          </div>
         </div>
       </section>
 
@@ -77,7 +85,7 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
                     <img src={item.img} alt={item.title} className="generic-card-img" />
                     <span className="generic-card-tag">{item.cat}</span>
                     {item.year && <span className="generic-card-year">{item.year}</span>}
-                    <span className="generic-card-view">Lihat Detail</span>
+                    <span className="generic-card-view">{t.cat.viewDetail}</span>
                   </div>
                   <div className="generic-card-body">
                     <h3 className="generic-card-title generic-card-title--clamp">{item.title}</h3>
@@ -93,7 +101,7 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
       {activeWebsite && (
         <div className="web-modal-backdrop" onClick={() => setActiveWebsite(null)}>
           <div className="web-modal-card" onClick={e => e.stopPropagation()}>
-            <button className="web-modal-close" onClick={() => setActiveWebsite(null)} aria-label="Tutup">✕</button>
+            <button className="web-modal-close" onClick={() => setActiveWebsite(null)} aria-label={t.cat.close}>✕</button>
             <div className="web-modal-img-wrap">
               <img src={activeWebsite.img} alt={activeWebsite.title} className="web-modal-img" />
             </div>
@@ -114,12 +122,16 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
 
 // ── Main App ──────────────────────────────────────────────
 function App() {
+  const { t } = useLanguage()
   const [page, setPage] = useState<Page>(() => {
     const hash = window.location.hash.replace('#', '') as Page
     if (['foto-video', 'desain-content', 'website', 'admin'].includes(hash)) return hash
     return 'home'
   })
   const [showAdminBtn, setShowAdminBtn] = useState(false)
+  const [formName, setFormName] = useState('')
+  const [formEmail, setFormEmail] = useState('')
+  const [formMessage, setFormMessage] = useState('')
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -155,6 +167,15 @@ function App() {
     }, 50)
   }
 
+  const handleContactSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const text = t.contact.waMessage
+      .replace('{name}', formName)
+      .replace('{email}', formEmail)
+      .replace('{message}', formMessage)
+    window.open(`https://wa.me/6285602486339?text=${encodeURIComponent(text)}`, '_blank')
+  }
+
   if (page === 'admin') {
     return <AdminPanel onBack={goHomeToWork} />
   }
@@ -164,9 +185,9 @@ function App() {
   }
 
   const categories: { key: Exclude<Page, 'home' | 'admin'>; label: string; sub: string; num: string }[] = [
-    { key: 'foto-video',     label: 'Foto & Video',     sub: 'Photography · Videography · Video Editing', num: '01' },
-    { key: 'desain-content', label: 'Desain & Content', sub: 'Graphic Design · Branding · Social Media',  num: '02' },
-    { key: 'website',        label: 'Website',           sub: 'UI/UX Design · Frontend · Development',    num: '03' },
+    { key: 'foto-video',     label: t.work.catFotoLabel,     sub: t.work.catFotoSub,     num: '01' },
+    { key: 'desain-content', label: t.work.catDesignLabel,   sub: t.work.catDesignSub,   num: '02' },
+    { key: 'website',        label: t.work.catWebLabel,      sub: t.work.catWebSub,      num: '03' },
   ]
 
   return (
@@ -194,27 +215,48 @@ function App() {
         <nav id="hero-nav">
           <img src={portherofix} alt="JK." id="nav-logo" />
           <ul id="nav-links">
-            <li><a href="#about">About</a></li>
-            <li><a href="#work">Work</a></li>
-            <li><a href="#contact">Contact</a></li>
+            <li><a href="#about">{t.nav.about}</a></li>
+            <li><a href="#work">{t.nav.work}</a></li>
+            <li><a href="#contact">{t.nav.contact}</a></li>
           </ul>
+          <LanguageToggle />
         </nav>
 
         <div id="hero-inner">
           <div id="hero-text">
-            <p id="hero-eyebrow">Visual &amp; Digital</p>
+            <p id="hero-eyebrow">{t.hero.eyebrow}</p>
             <h1 id="hero-title">
-              <span className="title-thin">CREATIVE</span>
-              <span className="title-bold">MEDIA</span>
-              <span className="title-outline">&amp; DEVELOPER</span>
+              <span className="title-thin">{t.hero.title1}</span>
+              <span className="title-bold">{t.hero.title2}</span>
+              <span className="title-outline">{t.hero.title3}</span>
             </h1>
             <p id="hero-desc">
-              Crafting purposeful digital experiences with a sharp eye for detail,
-              clean aesthetics, and thoughtful interaction design.
+              {t.hero.desc}
             </p>
             <div id="hero-cta">
-              <a href="#work" id="btn-primary">View Work</a>
-              <a href="#contact" id="btn-secondary">Get in Touch ↗</a>
+              <a href="#work" id="btn-primary">{t.hero.btnPrimary}</a>
+              <a href="https://drive.google.com/uc?export=download&id=1ni8KT7SIAwz84Xlaz1IZz669dvpszkRZ" target="_blank" rel="noopener noreferrer" id="btn-cv" download>{t.hero.downloadCV}</a>
+              <div className="hero-socials">
+                <a href="https://www.tiktok.com/@zdzdak" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="TikTok">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+                  </svg>
+                </a>
+                <a href="https://www.instagram.com/dzaaaaaak/" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Instagram">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                  </svg>
+                </a>
+                <a href="https://www.linkedin.com/in/dzakyalfikri" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="LinkedIn">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+                    <rect x="2" y="9" width="4" height="12"></rect>
+                    <circle cx="4" cy="4" r="2"></circle>
+                  </svg>
+                </a>
+              </div>
             </div>
           </div>
 
@@ -222,10 +264,10 @@ function App() {
             <ProfileCard
               avatarUrl={portherofix}
               name="Jaki"
-              title="Creative Designer"
+              title={t.hero.profileTitle}
               handle="jakidesign"
-              status="Open to Work"
-              contactText="Contact Me"
+              status={t.hero.profileStatus}
+              contactText={t.hero.profileContact}
               showUserInfo={false}
               enableTilt={false}
               enableMobileTilt={false}
@@ -242,22 +284,22 @@ function App() {
         <div id="hero-bottom">
           <div id="hero-scroll-hint">
             <span id="scroll-line"></span>
-            <span id="scroll-text">SCROLL</span>
+            <span id="scroll-text">{t.hero.scroll}</span>
           </div>
           <div id="hero-stats">
             <div className="stat">
               <span className="stat-num">3+</span>
-              <span className="stat-label">Years Exp.</span>
+              <span className="stat-label">{t.hero.statYears}</span>
             </div>
             <div className="stat-divider"></div>
             <div className="stat">
               <span className="stat-num">40+</span>
-              <span className="stat-label">Projects</span>
+              <span className="stat-label">{t.hero.statProjects}</span>
             </div>
             <div className="stat-divider"></div>
             <div className="stat">
               <span className="stat-num">15+</span>
-              <span className="stat-label">Clients</span>
+              <span className="stat-label">{t.hero.statClients}</span>
             </div>
           </div>
         </div>
@@ -271,11 +313,10 @@ function App() {
 
         <div className="container">
           <div className="about-bottom">
-            <div className="about-name">Hi, I'm Dzaky Alfikri</div>
+            <div className="about-name">{t.about.name}</div>
             <div className="about-desc">
               <p className="about-text">
-                Mahasiswa Informatika Universitas Jenderal Soedirman dengan fokus pada Creative Media dan Digital Content Production. Berpengalaman dalam produksi konten multimedia, pengelolaan media sosial, serta pengembangan visual branding untuk organisasi dan event.
-                Menggabungkan kemampuan teknis di bidang teknologi dengan kreativitas dalam fotografi, videografi, desain, dan UI/UX untuk menghasilkan konten yang relevan, engaging, dan berdampak.
+                {t.about.text}
               </p>
             </div>
           </div>
@@ -283,14 +324,14 @@ function App() {
           <div className="apps-scroll mt-12">
             <div className="apps-track">
               {[
-                { name: 'CapCut', desc: 'Video Editing', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
-                { name: 'Canva', desc: 'Graphic Design', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/canva/canva-original.svg' },
-                { name: 'Lightroom', desc: 'Photo Editing', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
-                { name: 'Premiere Pro', desc: 'Video Production', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/premierepro/premierepro-plain.svg' },
-                { name: 'Figma', desc: 'UI/UX Design', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
-                { name: 'VS Code', desc: 'Development', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vscode/vscode-original.svg' },
-                { name: 'Photoshop', desc: 'Image Editing', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
-                { name: 'Notion', desc: 'Project Management', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/notion/notion-original.svg' },
+                { name: 'CapCut', desc: t.about.apps[0], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
+                { name: 'Canva', desc: t.about.apps[1], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/canva/canva-original.svg' },
+                { name: 'Lightroom', desc: t.about.apps[2], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
+                { name: 'Premiere Pro', desc: t.about.apps[3], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/premierepro/premierepro-plain.svg' },
+                { name: 'Figma', desc: t.about.apps[4], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
+                { name: 'VS Code', desc: t.about.apps[5], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vscode/vscode-original.svg' },
+                { name: 'Photoshop', desc: t.about.apps[6], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
+                { name: 'Notion', desc: t.about.apps[7], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/notion/notion-original.svg' },
               ].map((app, i) => (
                 <div key={i} className="app-card">
                   <div className="app-icon-wrap">
@@ -301,14 +342,14 @@ function App() {
                 </div>
               ))}
               {[
-                { name: 'CapCut', desc: 'Video Editing', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
-                { name: 'Canva', desc: 'Graphic Design', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/canva/canva-original.svg' },
-                { name: 'Lightroom', desc: 'Photo Editing', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
-                { name: 'Premiere Pro', desc: 'Video Production', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/premierepro/premierepro-plain.svg' },
-                { name: 'Figma', desc: 'UI/UX Design', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
-                { name: 'VS Code', desc: 'Development', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vscode/vscode-original.svg' },
-                { name: 'Photoshop', desc: 'Image Editing', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
-                { name: 'Notion', desc: 'Project Management', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/notion/notion-original.svg' },
+                { name: 'CapCut', desc: t.about.apps[0], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
+                { name: 'Canva', desc: t.about.apps[1], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/canva/canva-original.svg' },
+                { name: 'Lightroom', desc: t.about.apps[2], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
+                { name: 'Premiere Pro', desc: t.about.apps[3], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/premierepro/premierepro-plain.svg' },
+                { name: 'Figma', desc: t.about.apps[4], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg' },
+                { name: 'VS Code', desc: t.about.apps[5], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vscode/vscode-original.svg' },
+                { name: 'Photoshop', desc: t.about.apps[6], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/photoshop/photoshop-plain.svg' },
+                { name: 'Notion', desc: t.about.apps[7], icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/notion/notion-original.svg' },
               ].map((app, i) => (
                 <div key={`dup-${i}`} className="app-card">
                   <div className="app-icon-wrap">
@@ -331,8 +372,8 @@ function App() {
         <div className="container">
 
           <div className="work-header">
-            <p className="work-eyebrow">Portfolio</p>
-            <h2 className="work-title">MY<br /><span className="work-title-outline">PROJECTS</span></h2>
+            <p className="work-eyebrow">{t.work.eyebrow}</p>
+            <h2 className="work-title">{t.work.titleRow1}<br /><span className="work-title-outline">{t.work.titleRow2}</span></h2>
           </div>
 
           <div className="work-list">
@@ -341,7 +382,7 @@ function App() {
                 key={cat.key}
                 className="work-row"
                 onClick={() => setPage(cat.key)}
-                aria-label={`Lihat proyek ${cat.label}`}
+                aria-label={t.work.ariaLabel.replace('{label}', cat.label)}
               >
                 <span className="work-row-num">{cat.num}</span>
                 <span className="work-row-label">{cat.label}</span>
@@ -377,43 +418,48 @@ function App() {
         <div className="container" style={{ position: 'relative', zIndex: 1 }}>
           <div className="contact-grid">
             <div className="contact-left">
-              <h2 className="contact-heading">Let's get<br />in touch</h2>
+              <h2 className="contact-heading">{t.contact.heading1}<br />{t.contact.heading2}</h2>
               <p className="contact-desc">
-                Have a project in mind or just want to say hi? Drop me a message and I'll get back to you.
+                {t.contact.desc}
               </p>
               <div className="contact-socials">
-                <a href="https://instagram.com/jakidesign" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Instagram">
+                <a href="https://www.tiktok.com/@zdzdak" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="TikTok">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+                  </svg>
+                </a>
+                <a href="https://www.instagram.com/dzaaaaaak/" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="Instagram">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
                     <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
                     <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
                   </svg>
                 </a>
-                <a href="https://linkedin.com/in/jakidesign" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="LinkedIn">
+                <a href="https://www.linkedin.com/in/dzakyalfikri" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="LinkedIn">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
                     <rect x="2" y="9" width="4" height="12"></rect>
                     <circle cx="4" cy="4" r="2"></circle>
                   </svg>
                 </a>
-                <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="WhatsApp">
+                <a href="https://wa.me/6285602486339" target="_blank" rel="noopener noreferrer" className="social-link" aria-label="WhatsApp">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
                   </svg>
                 </a>
               </div>
             </div>
-            <form className="contact-form" onSubmit={e => e.preventDefault()}>
+            <form className="contact-form" onSubmit={handleContactSubmit}>
               <div className="form-group">
-                <input type="text" id="name" placeholder="Name" className="form-input" />
+                <input type="text" id="name" placeholder={t.contact.name} className="form-input" value={formName} onChange={e => setFormName(e.target.value)} required />
               </div>
               <div className="form-group">
-                <input type="email" id="email" placeholder="Email" className="form-input" />
+                <input type="email" id="email" placeholder={t.contact.email} className="form-input" value={formEmail} onChange={e => setFormEmail(e.target.value)} required />
               </div>
               <div className="form-group">
-                <textarea id="message" placeholder="Message" className="form-input form-textarea" rows={5}></textarea>
+                <textarea id="message" placeholder={t.contact.message} className="form-input form-textarea" rows={5} value={formMessage} onChange={e => setFormMessage(e.target.value)} required></textarea>
               </div>
-              <button type="submit" className="form-btn">Send Message</button>
+              <button type="submit" className="form-btn">{t.contact.send}</button>
             </form>
           </div>
         </div>

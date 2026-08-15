@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import './FotoVideoGallery.css'
 import { getProjects } from '../firebase/services'
+import { useLanguage } from '../i18n'
 
 export type SubMenu = 'foto' | 'video'
 
@@ -25,6 +26,7 @@ export interface VideoItem {
 }
 
 export default function FotoVideoGallery() {
+  const { t, lang } = useLanguage()
   const [activeTab, setActiveTab] = useState<SubMenu>('foto')
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua')
 
@@ -44,11 +46,33 @@ export default function FotoVideoGallery() {
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null)
 
 
-  // Categories filter
-  const photoCategories = ['Semua', 'Dokumentasi', 'Portrait', 'Event', 'Street', 'Nature', 'Lifestyle']
-  const videoCategories = ['Semua', 'Aftermovie', 'Cinematic', 'Commercial', 'Dokumenter', 'Teaser', 'Company Profile']
+  // Categories filter (value = stored value, en = display label when English)
+  const photoCatDefs = [
+    { value: 'Semua', en: 'All' },
+    { value: 'Dokumentasi', en: 'Documentation' },
+    { value: 'Portrait', en: 'Portrait' },
+    { value: 'Event', en: 'Event' },
+    { value: 'Street', en: 'Street' },
+    { value: 'Nature', en: 'Nature' },
+    { value: 'Lifestyle', en: 'Lifestyle' },
+  ]
+  const videoCatDefs = [
+    { value: 'Semua', en: 'All' },
+    { value: 'Aftermovie', en: 'Aftermovie' },
+    { value: 'Cinematic', en: 'Cinematic' },
+    { value: 'Commercial', en: 'Commercial' },
+    { value: 'Dokumenter', en: 'Documentary' },
+    { value: 'Teaser', en: 'Teaser' },
+    { value: 'Company Profile', en: 'Company Profile' },
+  ]
 
-  const currentCategories = activeTab === 'foto' ? photoCategories : videoCategories
+  const currentDefs = activeTab === 'foto' ? photoCatDefs : videoCatDefs
+
+  const catLabel = (value: string) => {
+    const def = photoCatDefs.find(d => d.value === value) || videoCatDefs.find(d => d.value === value)
+    if (!def || lang !== 'en') return value
+    return def.en
+  }
 
   const filteredPhotos = photos.filter(p => selectedCategory === 'Semua' || p.category === selectedCategory)
   const filteredVideos = videos.filter(v => selectedCategory === 'Semua' || v.category === selectedCategory)
@@ -73,7 +97,7 @@ export default function FotoVideoGallery() {
                 <circle cx="8.5" cy="8.5" r="1.5" />
                 <polyline points="21 15 16 10 5 21" />
               </svg>
-              <span>Foto</span>
+              <span>{t.fv.foto}</span>
               <span className="fv-tab-badge">{photos.length}</span>
             </button>
 
@@ -85,7 +109,7 @@ export default function FotoVideoGallery() {
                 <polygon points="23 7 16 12 23 17 23 7" />
                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
               </svg>
-              <span>Video</span>
+              <span>{t.fv.video}</span>
               <span className="fv-tab-badge">{videos.length}</span>
             </button>
           </div>
@@ -94,13 +118,13 @@ export default function FotoVideoGallery() {
 
         {/* Filter Tags */}
         <div className="fv-filter-tags">
-          {currentCategories.map(cat => (
+          {currentDefs.map(def => (
             <button
-              key={cat}
-              className={`fv-filter-chip ${selectedCategory === cat ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(cat)}
+              key={def.value}
+              className={`fv-filter-chip ${selectedCategory === def.value ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(def.value)}
             >
-              {cat}
+              {catLabel(def.value)}
             </button>
           ))}
         </div>
@@ -119,12 +143,12 @@ export default function FotoVideoGallery() {
                 <img src={photo.src} alt={photo.title} loading="lazy" className="fv-photo-img" />
                 <div className="fv-card-overlay">
                   <div className="fv-card-tags">
-                    <span className="fv-card-tag">{photo.category}</span>
+                    <span className="fv-card-tag">{catLabel(photo.category)}</span>
                     {photo.date && <span className="fv-card-date">{photo.date}</span>}
                   </div>
                   <h3 className="fv-card-title">{photo.title}</h3>
                   <div className="fv-card-action">
-                    <span>Lihat Foto</span>
+                    <span>{t.fv.viewPhoto}</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
                     </svg>
@@ -161,7 +185,7 @@ export default function FotoVideoGallery() {
                   </div>
                 </div>
                 <span className="fv-duration-badge">{video.duration}</span>
-                <span className="fv-video-category">{video.category}</span>
+                <span className="fv-video-category">{catLabel(video.category)}</span>
               </div>
               <div className="fv-video-info">
                 <h3 className="fv-video-title">{video.title}</h3>
@@ -182,7 +206,7 @@ export default function FotoVideoGallery() {
             </div>
             <div className="fv-lightbox-details">
               <div className="fv-lightbox-header">
-                <span className="fv-card-tag">{activePhoto.category}</span>
+                <span className="fv-card-tag">{catLabel(activePhoto.category)}</span>
                 {activePhoto.date && <span className="fv-card-date">{activePhoto.date}</span>}
               </div>
               <h2 className="fv-lightbox-title">{activePhoto.title}</h2>
@@ -200,7 +224,7 @@ export default function FotoVideoGallery() {
       {activeVideo && (
         <div className="fv-lightbox-backdrop" onClick={() => setActiveVideo(null)}>
           <div className="fv-video-modal" onClick={e => e.stopPropagation()}>
-            <button className="fv-lightbox-close" onClick={() => setActiveVideo(null)} aria-label="Tutup">✕</button>
+            <button className="fv-lightbox-close" onClick={() => setActiveVideo(null)} aria-label={t.fv.close}>✕</button>
             <div className="fv-video-modal-media" onClick={() => window.open(activeVideo.videoUrl, '_blank')}>
               {activeVideo.thumbnail ? (
                 <img src={activeVideo.thumbnail} alt={activeVideo.title} className="fv-video-modal-thumb" />
@@ -219,7 +243,7 @@ export default function FotoVideoGallery() {
             </div>
             <div className="fv-lightbox-details">
               <div className="fv-lightbox-header">
-                <span className="fv-card-tag">{activeVideo.category}</span>
+                <span className="fv-card-tag">{catLabel(activeVideo.category)}</span>
                 <span className="fv-modal-duration">{activeVideo.duration}</span>
               </div>
               <h2 className="fv-lightbox-title">{activeVideo.title}</h2>
@@ -227,7 +251,7 @@ export default function FotoVideoGallery() {
                 <p className="fv-lightbox-desc">{activeVideo.description}</p>
               )}
               <a href={activeVideo.videoUrl} target="_blank" rel="noopener noreferrer" className="fv-video-modal-link-btn">
-                ▶ Buka Video
+                ▶ {t.fv.openVideo}
               </a>
             </div>
           </div>

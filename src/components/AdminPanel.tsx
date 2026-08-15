@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getProjects, saveProjects } from '../firebase/services'
+import { useLanguage } from '../i18n'
+import LanguageToggle from './LanguageToggle'
 import './AdminPanel.css'
 
 const ADMIN_PASSWORD = 'jaki2026'
@@ -82,6 +84,7 @@ function compressImage(file: File, maxDim = 1280, quality = 0.75): Promise<strin
 }
 
 export default function AdminPanel({ onBack }: { onBack: () => void }) {
+  const { t } = useLanguage()
   const [locked, setLocked] = useState(true)
   const [password, setPassword] = useState('')
   const [pwError, setPwError] = useState('')
@@ -97,7 +100,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       sessionStorage.setItem('jaki_admin_auth', 'true')
       setPwError('')
     } else {
-      setPwError('Password salah!')
+      setPwError(t.admin.error)
     }
   }
 
@@ -154,7 +157,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       const dataUrl = await compressImage(file)
       setFvSrc(dataUrl)
     } catch (err: any) {
-      alert('Gagal memproses gambar: ' + err.message)
+      alert(t.admin.alertImgFailed + err.message)
     } finally {
       e.target.value = ''
       setUploading(false)
@@ -192,7 +195,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const handleFvSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (fvType === 'foto') {
-      if (!fvTitle || !fvSrc) { alert('Isi Judul dan Gambar!'); return }
+      if (!fvTitle || !fvSrc) { alert(t.admin.alertTitleImg); return }
       if (editing?.type === 'photo') {
         setPhotos(photos.map(p => p.id === editing.id ? { ...p, title: fvTitle, category: fvCategory, src: fvSrc, description: fvDesc, aspect: fvAspect } : p))
         cancelEdit()
@@ -201,7 +204,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       setPhotos([{ id: 'p_' + Date.now(), title: fvTitle, category: fvCategory, src: fvSrc, date: new Date().getFullYear().toString(), description: fvDesc, aspect: fvAspect }, ...photos])
       setFvTitle(''); setFvSrc(''); setFvDesc('')
     } else {
-      if (!fvTitle || !fvVideoUrl) { alert('Isi Judul dan URL Video!'); return }
+      if (!fvTitle || !fvVideoUrl) { alert(t.admin.alertTitleVideo); return }
       const thumb = fvSrc || getThumbnail(fvVideoUrl)
       if (editing?.type === 'video') {
         setVideos(videos.map(v => v.id === editing.id ? { ...v, title: fvTitle, category: fvCategory, duration: fvDuration, thumbnail: thumb, videoUrl: fvVideoUrl, description: fvDesc } : v))
@@ -228,7 +231,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       const dataUrl = await compressImage(file)
       setDImg(dataUrl)
     } catch (err: any) {
-      alert('Gagal memproses gambar: ' + err.message)
+      alert(t.admin.alertImgFailed + err.message)
     } finally {
       e.target.value = ''
       setUploading(false)
@@ -251,7 +254,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   const handleDSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!dTitle || !dImg) { alert('Isi Judul dan Gambar!'); return }
+    if (!dTitle || !dImg) { alert(t.admin.alertTitleImg); return }
     if (editing?.type === 'design') {
       setDesigns(designs.map(d => d.id === editing.id ? { ...d, title: dTitle, cat: dCat, img: dImg, desc: dDesc } : d))
       cancelEditDesign()
@@ -277,7 +280,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       const dataUrl = await compressImage(file)
       setWImg(dataUrl)
     } catch (err: any) {
-      alert('Gagal memproses gambar: ' + err.message)
+      alert(t.admin.alertImgFailed + err.message)
     } finally {
       e.target.value = ''
       setUploading(false)
@@ -301,7 +304,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   const handleWSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!wTitle || !wImg) { alert('Isi Judul dan Gambar!'); return }
+    if (!wTitle || !wImg) { alert(t.admin.alertTitleImg); return }
     if (editing?.type === 'website') {
       setWebsites(websites.map(w => w.id === editing.id ? { ...w, title: wTitle, cat: wCat, img: wImg, year: wYear, desc: wDesc } : w))
       cancelEditWebsite()
@@ -335,8 +338,8 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
           if (data.videos) setVideos(data.videos)
           if (data.designs) setDesigns(data.designs)
           if (data.websites) setWebsites(data.websites)
-          alert('Data berhasil diimport!')
-        } catch { alert('File JSON tidak valid!') }
+          alert(t.admin.alertImportOk)
+        } catch { alert(t.admin.alertImportBad) }
       }
       reader.readAsText(file)
     }
@@ -344,7 +347,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   }
 
   const handleResetAll = () => {
-    if (!confirm('Hapus SEMUA data proyek?')) return
+    if (!confirm(t.admin.confirmReset)) return
     setPhotos([]); setVideos([])
     setDesigns([]); setWebsites([])
   }
@@ -353,21 +356,21 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
     return (
       <div className="admin-lock-screen">
         <div className="admin-lock-card">
-          <h1 className="admin-lock-title">Admin Panel</h1>
-          <p className="admin-lock-sub">Masukkan password untuk mengelola proyek</p>
+          <h1 className="admin-lock-title">{t.admin.title}</h1>
+          <p className="admin-lock-sub">{t.admin.lockSub}</p>
           <form onSubmit={handleLogin} className="admin-lock-form">
             <input
               type="password"
-              placeholder="Password"
+              placeholder={t.admin.password}
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="admin-lock-input"
               autoFocus
             />
             {pwError && <p className="admin-lock-error">{pwError}</p>}
-            <button type="submit" className="admin-lock-btn">Buka Admin</button>
+            <button type="submit" className="admin-lock-btn">{t.admin.open}</button>
           </form>
-          <button className="admin-lock-back" onClick={onBack}>← Kembali ke Beranda</button>
+          <button className="admin-lock-back" onClick={onBack}>{t.admin.backHome}</button>
         </div>
       </div>
     )
@@ -377,21 +380,24 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
     <div className="admin-dashboard">
       <div className="admin-header">
         <div className="admin-header-left">
-          <button className="admin-nav-back" onClick={onBack}>← Beranda</button>
-          <h1 className="admin-title">Admin Panel</h1>
+          <button className="admin-nav-back" onClick={onBack}>{t.admin.home}</button>
+          <h1 className="admin-title">{t.admin.title}</h1>
         </div>
-        <button className="admin-logout-btn" onClick={handleLogout}>Logout</button>
+        <div className="admin-header-right">
+          <LanguageToggle />
+          <button className="admin-logout-btn" onClick={handleLogout}>{t.admin.logout}</button>
+        </div>
       </div>
 
       <div className="admin-tabs">
         {(['foto-video', 'desain', 'website'] as AdminTab[]).map(tab => (
           <button key={tab} className={`admin-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>
-            {tab === 'foto-video' ? '📸 Foto & Video' : tab === 'desain' ? '🎨 Desain & Content' : '🌐 Website'}
+            {tab === 'foto-video' ? t.admin.tabFotoVideo : tab === 'desain' ? t.admin.tabDesain : t.admin.tabWebsite}
           </button>
         ))}
-        <button className="admin-tab export-tab" onClick={handleExportAll}>📥 Export All</button>
-        <button className="admin-tab import-tab" onClick={handleImportJSON}>📥 Import JSON</button>
-        <button className="admin-tab reset-tab" onClick={handleResetAll}>🔄 Reset</button>
+        <button className="admin-tab export-tab" onClick={handleExportAll}>{t.admin.exportAll}</button>
+        <button className="admin-tab import-tab" onClick={handleImportJSON}>{t.admin.importJson}</button>
+        <button className="admin-tab reset-tab" onClick={handleResetAll}>{t.admin.reset}</button>
       </div>
 
       <div className="admin-content">
@@ -401,33 +407,33 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
             <form onSubmit={handleFvSubmit} className="admin-form">
               <div className="admin-form-row">
                 <div className="admin-form-group">
-                  <label>Tipe</label>
+                  <label>{t.admin.type}</label>
                   <div className="admin-type-group">
-                    <button type="button" className={`admin-type-btn ${fvType === 'foto' ? 'active' : ''}`} onClick={() => { setFvType('foto'); setFvCategory('Dokumentasi') }}>📷 Foto</button>
-                    <button type="button" className={`admin-type-btn ${fvType === 'video' ? 'active' : ''}`} onClick={() => { setFvType('video'); setFvCategory('Aftermovie') }}>🎬 Video</button>
+                    <button type="button" className={`admin-type-btn ${fvType === 'foto' ? 'active' : ''}`} onClick={() => { setFvType('foto'); setFvCategory('Dokumentasi') }}>{t.admin.foto}</button>
+                    <button type="button" className={`admin-type-btn ${fvType === 'video' ? 'active' : ''}`} onClick={() => { setFvType('video'); setFvCategory('Aftermovie') }}>{t.admin.video}</button>
                   </div>
                 </div>
                 <div className="admin-form-group">
-                  <label>Kategori</label>
+                  <label>{t.admin.category}</label>
                   <select value={fvCategory} onChange={e => setFvCategory(e.target.value)}>
                     {(fvType === 'foto' ? photoCats : videoCats).map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
               <div className="admin-form-group">
-                <label>Judul</label>
-                <input type="text" required placeholder="Judul proyek..." value={fvTitle} onChange={e => setFvTitle(e.target.value)} />
+                <label>{t.admin.titleField}</label>
+                <input type="text" required placeholder={t.admin.titlePlaceholder} value={fvTitle} onChange={e => setFvTitle(e.target.value)} />
               </div>
               {fvType === 'foto' ? (
                 <>
                   <div className="admin-form-group">
-                    <label>Gambar (file / URL)</label>
+                    <label>{t.admin.image}</label>
                     <input type="file" accept="image/*" onChange={handleFvFile} />
-                    <input type="text" placeholder="Atau URL gambar..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
+                    <input type="text" placeholder={t.admin.orUrl} value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
                     {fvSrc && <img src={fvSrc} alt="preview" className="admin-preview" />}
                   </div>
                   <div className="admin-form-group">
-                    <label>Aspect Ratio (Masonry)</label>
+                    <label>{t.admin.aspect}</label>
                     <select value={fvAspect} onChange={e => setFvAspect(e.target.value as any)}>
                       <option value="tall">Tall (3:4)</option>
                       <option value="portrait">Portrait</option>
@@ -440,54 +446,54 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 <>
                   <div className="admin-form-row">
                     <div className="admin-form-group">
-                      <label>URL Video *</label>
+                      <label>{t.admin.videoUrl}</label>
                       <input type="text" required placeholder="https://youtube.com/... atau https://...mp4" value={fvVideoUrl} onChange={e => setFvVideoUrl(e.target.value)} />
                     </div>
                     <div className="admin-form-group">
-                      <label>Durasi</label>
+                      <label>{t.admin.duration}</label>
                       <input type="text" placeholder="02:30" value={fvDuration} onChange={e => setFvDuration(e.target.value)} />
                     </div>
                   </div>
                   <div className="admin-form-group">
-                    <label>Cover (file / URL, opsional, auto dari YouTube kalau kosong)</label>
+                    <label>{t.admin.cover}</label>
                     <input type="file" accept="image/*" onChange={handleFvFile} />
-                    <input type="text" placeholder="Atau URL cover..." value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
+                    <input type="text" placeholder={t.admin.orCoverUrl} value={fvSrc} onChange={e => setFvSrc(e.target.value)} style={{ marginTop: 8 }} />
                     {fvSrc && <img src={fvSrc} alt="preview" className="admin-preview" />}
                   </div>
                 </>
               )}
               <div className="admin-form-group">
-                <label>Deskripsi</label>
-                <textarea rows={3} placeholder="Deskripsi..." value={fvDesc} onChange={e => setFvDesc(e.target.value)} />
+                <label>{t.admin.desc}</label>
+                <textarea rows={3} placeholder={t.admin.descPlaceholder} value={fvDesc} onChange={e => setFvDesc(e.target.value)} />
               </div>
               <div className="admin-form-actions">
                 {editing && (editing.type === 'photo' || editing.type === 'video') && (
-                  <button type="button" className="admin-cancel" onClick={cancelEdit}>✕ Batal Edit</button>
+                  <button type="button" className="admin-cancel" onClick={cancelEdit}>{t.admin.cancelEdit}</button>
                 )}
-                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? '⏳ Memproses gambar...' : editing ? '💾 Simpan Perubahan' : '+ Tambah Proyek'}</button>
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? t.admin.processing : editing ? t.admin.saveChanges : t.admin.addProject}</button>
               </div>
             </form>
 
             <div className="admin-list">
-              <h3>Foto ({photos.length})</h3>
+              <h3>{t.admin.photos} ({photos.length})</h3>
               <div className="admin-items">
                 {photos.map(p => (
                   <div key={p.id} className="admin-item">
                     <img src={p.src} alt={p.title} />
                     <div><strong>{p.title}</strong><span>{p.category}</span></div>
-                    <button className="admin-edit-btn" onClick={() => startEditPhoto(p)}>Edit</button>
-                    <button onClick={() => setPhotos(photos.filter(x => x.id !== p.id))}>Hapus</button>
+                    <button className="admin-edit-btn" onClick={() => startEditPhoto(p)}>{t.admin.edit}</button>
+                    <button onClick={() => setPhotos(photos.filter(x => x.id !== p.id))}>{t.admin.delete}</button>
                   </div>
                 ))}
               </div>
-              <h3>Video ({videos.length})</h3>
+              <h3>{t.admin.videos} ({videos.length})</h3>
               <div className="admin-items">
                 {videos.map(v => (
                   <div key={v.id} className="admin-item">
                     <img src={v.thumbnail} alt={v.title} />
                     <div><strong>{v.title}</strong><span>{v.category} ({v.duration})</span></div>
-                    <button className="admin-edit-btn" onClick={() => startEditVideo(v)}>Edit</button>
-                    <button onClick={() => setVideos(videos.filter(x => x.id !== v.id))}>Hapus</button>
+                    <button className="admin-edit-btn" onClick={() => startEditVideo(v)}>{t.admin.edit}</button>
+                    <button onClick={() => setVideos(videos.filter(x => x.id !== v.id))}>{t.admin.delete}</button>
                   </div>
                 ))}
               </div>
@@ -500,42 +506,42 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
           <div className="admin-section">
             <form onSubmit={handleDSubmit} className="admin-form">
               <div className="admin-form-group">
-                <label>Judul</label>
-                <input type="text" required placeholder="Judul proyek..." value={dTitle} onChange={e => setDTitle(e.target.value)} />
+                <label>{t.admin.titleField}</label>
+                <input type="text" required placeholder={t.admin.titlePlaceholder} value={dTitle} onChange={e => setDTitle(e.target.value)} />
               </div>
               <div className="admin-form-group">
-                <label>Kategori</label>
+                <label>{t.admin.category}</label>
                 <select value={dCat} onChange={e => setDCat(e.target.value)}>
                   {dCats.map(c => <option key={c}>{c}</option>)}
                 </select>
               </div>
               <div className="admin-form-group">
-                <label>Gambar (file / URL)</label>
+                <label>{t.admin.image}</label>
                 <input type="file" accept="image/*" onChange={handleDFile} />
-                <input type="text" placeholder="Atau URL gambar..." value={dImg} onChange={e => setDImg(e.target.value)} style={{ marginTop: 8 }} />
+                <input type="text" placeholder={t.admin.orUrl} value={dImg} onChange={e => setDImg(e.target.value)} style={{ marginTop: 8 }} />
                 {dImg && <img src={dImg} alt="preview" className="admin-preview" />}
               </div>
               <div className="admin-form-group">
-                <label>Deskripsi</label>
-                <textarea rows={3} placeholder="Deskripsi..." value={dDesc} onChange={e => setDDesc(e.target.value)} />
+                <label>{t.admin.desc}</label>
+                <textarea rows={3} placeholder={t.admin.descPlaceholder} value={dDesc} onChange={e => setDDesc(e.target.value)} />
               </div>
               <div className="admin-form-actions">
                 {editing?.type === 'design' && (
-                  <button type="button" className="admin-cancel" onClick={cancelEditDesign}>✕ Batal Edit</button>
+                  <button type="button" className="admin-cancel" onClick={cancelEditDesign}>{t.admin.cancelEdit}</button>
                 )}
-                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? '⏳ Memproses gambar...' : editing?.type === 'design' ? '💾 Simpan Perubahan' : '+ Tambah Proyek'}</button>
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? t.admin.processing : editing?.type === 'design' ? t.admin.saveChanges : t.admin.addProject}</button>
               </div>
             </form>
 
             <div className="admin-list">
-              <h3>Desain & Content ({designs.length})</h3>
+              <h3>{t.admin.designContent} ({designs.length})</h3>
               <div className="admin-items">
                 {designs.map(d => (
                   <div key={d.id} className="admin-item">
                     <img src={d.img} alt={d.title} />
                     <div><strong>{d.title}</strong><span>{d.cat}</span></div>
-                    <button className="admin-edit-btn" onClick={() => startEditDesign(d)}>Edit</button>
-                    <button onClick={() => setDesigns(designs.filter(x => x.id !== d.id))}>Hapus</button>
+                    <button className="admin-edit-btn" onClick={() => startEditDesign(d)}>{t.admin.edit}</button>
+                    <button onClick={() => setDesigns(designs.filter(x => x.id !== d.id))}>{t.admin.delete}</button>
                   </div>
                 ))}
               </div>
@@ -548,46 +554,46 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
           <div className="admin-section">
             <form onSubmit={handleWSubmit} className="admin-form">
               <div className="admin-form-group">
-                <label>Judul</label>
-                <input type="text" required placeholder="Judul proyek..." value={wTitle} onChange={e => setWTitle(e.target.value)} />
+                <label>{t.admin.titleField}</label>
+                <input type="text" required placeholder={t.admin.titlePlaceholder} value={wTitle} onChange={e => setWTitle(e.target.value)} />
               </div>
               <div className="admin-form-group">
-                <label>Kategori</label>
+                <label>{t.admin.category}</label>
                 <select value={wCat} onChange={e => setWCat(e.target.value)}>
                   {wCats.map(c => <option key={c}>{c}</option>)}
                 </select>
               </div>
               <div className="admin-form-group">
-                <label>Tahun</label>
-                <input type="text" placeholder="contoh: 2026" value={wYear} onChange={e => setWYear(e.target.value)} />
+                <label>{t.admin.year}</label>
+                <input type="text" placeholder={t.admin.yearPlaceholder} value={wYear} onChange={e => setWYear(e.target.value)} />
               </div>
               <div className="admin-form-group">
-                <label>Gambar (file / URL)</label>
+                <label>{t.admin.image}</label>
                 <input type="file" accept="image/*" onChange={handleWFile} />
-                <input type="text" placeholder="Atau URL gambar..." value={wImg} onChange={e => setWImg(e.target.value)} style={{ marginTop: 8 }} />
+                <input type="text" placeholder={t.admin.orUrl} value={wImg} onChange={e => setWImg(e.target.value)} style={{ marginTop: 8 }} />
                 {wImg && <img src={wImg} alt="preview" className="admin-preview" />}
               </div>
               <div className="admin-form-group">
-                <label>Deskripsi</label>
-                <textarea rows={3} placeholder="Deskripsi..." value={wDesc} onChange={e => setWDesc(e.target.value)} />
+                <label>{t.admin.desc}</label>
+                <textarea rows={3} placeholder={t.admin.descPlaceholder} value={wDesc} onChange={e => setWDesc(e.target.value)} />
               </div>
               <div className="admin-form-actions">
                 {editing?.type === 'website' && (
-                  <button type="button" className="admin-cancel" onClick={cancelEditWebsite}>✕ Batal Edit</button>
+                  <button type="button" className="admin-cancel" onClick={cancelEditWebsite}>{t.admin.cancelEdit}</button>
                 )}
-                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? '⏳ Memproses gambar...' : editing?.type === 'website' ? '💾 Simpan Perubahan' : '+ Tambah Proyek'}</button>
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? t.admin.processing : editing?.type === 'website' ? t.admin.saveChanges : t.admin.addProject}</button>
               </div>
             </form>
 
             <div className="admin-list">
-              <h3>Website ({websites.length})</h3>
+              <h3>{t.admin.website} ({websites.length})</h3>
               <div className="admin-items">
                 {websites.map(w => (
                   <div key={w.id} className="admin-item">
                     <img src={w.img} alt={w.title} />
                     <div><strong>{w.title}</strong><span>{w.cat}{w.year ? ` · ${w.year}` : ''}</span></div>
-                    <button className="admin-edit-btn" onClick={() => startEditWebsite(w)}>Edit</button>
-                    <button onClick={() => setWebsites(websites.filter(x => x.id !== w.id))}>Hapus</button>
+                    <button className="admin-edit-btn" onClick={() => startEditWebsite(w)}>{t.admin.edit}</button>
+                    <button onClick={() => setWebsites(websites.filter(x => x.id !== w.id))}>{t.admin.delete}</button>
                   </div>
                 ))}
               </div>

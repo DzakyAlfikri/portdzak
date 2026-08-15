@@ -1,0 +1,51 @@
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lang-toggle-btn {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--light-grey);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+  transition: color 0.25s, background 0.25s;
+}
+
+.lang-toggle-btn:hover {
+  color: var(--white);
+}
+
+.lang-toggle-btn.active {
+  color: #000;
+  background: var(--white);
+}
+
+/* Light variant for light-background sections (e.g. category pages) */
+.lang-toggle.light {
+  border-color: rgba(0, 0, 0, 0.15);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.lang-toggle.light .lang-toggle-btn {
+  color: var(--mid-grey);
+}
+
+.lang-toggle.light .lang-toggle-btn:hover {
+  color: var(--black);
+}
+
+.lang-toggle.light .lang-toggle-btn.active {
+  color: var(--white);
+  background: var(--black);
+}
