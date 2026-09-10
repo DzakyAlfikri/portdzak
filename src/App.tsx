@@ -18,14 +18,17 @@ type Page = 'home' | 'foto-video' | 'desain-content' | 'website' | 'admin'
 function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>; onBack: () => void }) {
   const { t } = useLanguage()
   const [designs, setDesigns] = useState<any[]>([])
+  const [contents, setContents] = useState<any[]>([])
   const [websites, setWebsites] = useState<any[]>([])
   const [fvCount, setFvCount] = useState(0)
   const [activeWebsite, setActiveWebsite] = useState<any | null>(null)
+  const [dcTab, setDcTab] = useState<'design' | 'content'>('design')
 
   useEffect(() => {
     getProjects().then(data => {
       if (!data) return
       if (data.designs) setDesigns(data.designs)
+      if (data.content) setContents(data.content)
       if (data.websites) setWebsites(data.websites)
       if (data.photos || data.videos) {
         setFvCount((data.photos?.length || 0) + (data.videos?.length || 0))
@@ -35,7 +38,7 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
 
   const info: Record<string, { title: string; sub: string; count: string }> = {
     'foto-video':     { title: t.work.catFotoLabel, sub: t.work.catFotoSub, count: `${fvCount} ${t.cat.projects}` },
-    'desain-content': { title: t.work.catDesignLabel, sub: t.work.catDesignSub, count: `${designs.length} ${t.cat.projects}` },
+    'desain-content': { title: t.work.catDesignLabel, sub: t.work.catDesignSub, count: `${designs.length + contents.length} ${t.cat.projects}` },
     'website':        { title: t.work.catWebLabel, sub: t.work.catWebSub, count: `${websites.length} ${t.cat.projects}` },
   }
   const current = info[page]
@@ -61,20 +64,78 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
           {page === 'foto-video' && <FotoVideoGallery />}
 
           {page === 'desain-content' && (
-            <div className="generic-grid">
-              {designs.map((item: any, i: number) => (
-                <div key={item.id || i} className="generic-card">
-                  <div className="generic-card-img-wrap">
-                    <img src={item.img} alt={item.title} className="generic-card-img" />
-                    <span className="generic-card-tag">{item.cat}</span>
-                  </div>
-                  <div className="generic-card-body">
-                    <h3 className="generic-card-title">{item.title}</h3>
-                    <p className="generic-card-desc">{item.desc}</p>
-                  </div>
+            <>
+              <div className="fv-subnav-wrapper dc-subnav">
+                <div className="fv-tabs-menu">
+                  <button
+                    className={`fv-tab-btn ${dcTab === 'design' ? 'active' : ''}`}
+                    onClick={() => setDcTab('design')}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 19l7-7 3 3-7 7-3-3z" />
+                      <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+                      <path d="M2 2l7.586 7.586" />
+                      <circle cx="11" cy="11" r="2" />
+                    </svg>
+                    <span>{t.dc.design}</span>
+                    <span className="fv-tab-badge">{designs.length}</span>
+                  </button>
+                  <button
+                    className={`fv-tab-btn ${dcTab === 'content' ? 'active' : ''}`}
+                    onClick={() => setDcTab('content')}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                    </svg>
+                    <span>{t.dc.content}</span>
+                    <span className="fv-tab-badge">{contents.length}</span>
+                  </button>
                 </div>
-              ))}
-            </div>
+              </div>
+
+              <div className="generic-grid">
+                {(dcTab === 'design' ? designs : contents).map((item: any, i: number) => {
+                  const ig = item.instagramUrl?.match(/(?:instagram\.com\/(?:p|reel|tv)\/)([a-zA-Z0-9_-]+)/)
+                  const isContent = dcTab === 'content'
+                  return (
+                    <div key={item.id || i} className={`generic-card ${isContent ? 'generic-card-content' : ''}`}>
+                      <div className="generic-card-img-wrap">
+                        {ig ? (
+                          <div className="ig-embed-wrap">
+                            <iframe
+                              src={`https://www.instagram.com/p/${ig[1]}/embed/`}
+                              className="ig-embed"
+                              title={`Instagram ${item.title}`}
+                              loading="lazy"
+                              scrolling="no"
+                              allowTransparency
+                              allowFullScreen
+                            />
+                          </div>
+                        ) : item.img ? (
+                          <img src={item.img} alt={item.title} className="generic-card-img" />
+                        ) : (
+                          <div className="generic-card-placeholder">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="3" y="3" width="18" height="18" rx="5" ry="5" />
+                              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                            </svg>
+                          </div>
+                        )}
+                        <span className="generic-card-tag">{item.cat}</span>
+                      </div>
+                      <div className="generic-card-body">
+                        <h3 className="generic-card-title">{item.title}</h3>
+                        <p className="generic-card-desc">{item.desc}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
           )}
 
           {page === 'website' && (

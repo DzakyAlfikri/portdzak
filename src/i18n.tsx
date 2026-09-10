@@ -85,6 +85,10 @@ const en = {
     openVideo: 'Open Video',
     close: 'Close',
   },
+  dc: {
+    design: 'Design',
+    content: 'Content',
+  },
   admin: {
     title: 'Admin Panel',
     lockSub: 'Enter password to manage projects',
@@ -221,6 +225,10 @@ const id: Translation = {
     viewPhoto: 'Lihat Foto',
     openVideo: 'Buka Video',
     close: 'Tutup',
+  },
+  dc: {
+    design: 'Design',
+    content: 'Content',
   },
   admin: {
     title: 'Admin Panel',

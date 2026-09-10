@@ -280,7 +280,6 @@
   display: flex;
   gap: 0.5rem;
 }
-
 .admin-type-btn {
   flex: 1;
   padding: 0.5rem;
@@ -445,6 +444,21 @@
 
 .admin-item button:hover {
   background: rgba(255,80,80,0.1);
+}
+
+.admin-form-group label .admin-opt {
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  font-size: 0.7rem;
+  opacity: 0.6;
+}
+
+.admin-error-text {
+  color: #ff6b6b;
+  font-size: 0.75rem;
+  margin: 0;
 }
 
 @media (max-width: 600px) {

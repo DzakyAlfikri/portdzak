@@ -8,6 +8,7 @@ export interface ProjectData {
   photos: any[]
   videos: any[]
   designs: any[]
+  content: any[]
   websites: any[]
 }
 

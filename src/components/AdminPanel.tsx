@@ -12,7 +12,10 @@ interface DesignProject {
   cat: string
   img: string
   desc: string
+  instagramUrl?: string
 }
+
+type ContentType = 'design' | 'content'
 
 interface WebsiteProject {
   id: string
@@ -44,6 +47,11 @@ interface VideoItem {
 }
 
 type AdminTab = 'foto-video' | 'desain' | 'website'
+
+function getInstagramShortcode(url: string): string | null {
+  const m = url.match(/(?:instagram\.com\/(?:p|reel|tv)\/)([a-zA-Z0-9_-]+)/)
+  return m ? m[1] : null
+}
 
 function getThumbnail(url: string): string {
   const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/)
@@ -114,9 +122,10 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [photos, setPhotos] = useState<PhotoItem[]>([])
   const [videos, setVideos] = useState<VideoItem[]>([])
   const [designs, setDesigns] = useState<DesignProject[]>([])
+  const [contents, setContents] = useState<DesignProject[]>([])
   const [websites, setWebsites] = useState<WebsiteProject[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [editing, setEditing] = useState<{ type: 'photo' | 'video' | 'design' | 'website'; id: string } | null>(null)
+  const [editing, setEditing] = useState<{ type: 'photo' | 'video' | 'design' | 'content' | 'website'; id: string } | null>(null)
 
   // Load from Firestore on mount
   useEffect(() => {
@@ -125,14 +134,15 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
       if (data.photos) setPhotos(data.photos)
       if (data.videos) setVideos(data.videos)
       if (data.designs) setDesigns(data.designs)
+      if (data.content) setContents(data.content)
       if (data.websites) setWebsites(data.websites)
     }).catch(() => {}).finally(() => setLoaded(true))
   }, [])
 
   useEffect(() => {
     if (!loaded) return
-    saveProjects({ photos, videos, designs, websites }).catch(console.error)
-  }, [photos, videos, designs, websites, loaded])
+    saveProjects({ photos, videos, designs, content: contents, websites }).catch(console.error)
+  }, [photos, videos, designs, contents, websites, loaded])
 
   /* ── FOTO & VIDEO FORM ── */
   const [fvType, setFvType] = useState<'foto' | 'video'>('foto')
@@ -216,12 +226,15 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
     }
   }
 
-  /* ── DESAIN FORM ── */
+  /* ── DESAIN & CONTENT FORM ── */
+  const [dcType, setDcType] = useState<ContentType>('design')
   const [dTitle, setDTitle] = useState('')
   const [dCat, setDCat] = useState('Branding')
   const [dImg, setDImg] = useState('')
   const [dDesc, setDDesc] = useState('')
-  const dCats = ['Branding', 'Social Media', 'Graphic Design', 'Illustration', 'Typography']
+  const [dInstagramUrl, setDInstagramUrl] = useState('')
+  const designCats = ['Branding', 'Graphic Design', 'Illustration', 'Typography', 'Poster', 'Logo']
+  const contentCats = ['Social Media', 'Instagram Feed', 'Konten Edukasi', 'Konten Promosi', 'Carousel', 'Story']
 
   const handleDFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -240,28 +253,53 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   const startEditDesign = (d: DesignProject) => {
     setEditing({ type: 'design', id: d.id })
+    setDcType('design')
     setDTitle(d.title)
     setDCat(d.cat)
     setDImg(d.img)
     setDDesc(d.desc)
+    setDInstagramUrl(d.instagramUrl || '')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const startEditContent = (c: DesignProject) => {
+    setEditing({ type: 'content', id: c.id })
+    setDcType('content')
+    setDTitle(c.title)
+    setDCat(c.cat)
+    setDImg(c.img)
+    setDDesc(c.desc)
+    setDInstagramUrl(c.instagramUrl || '')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const cancelEditDesign = () => {
     setEditing(null)
-    setDTitle(''); setDImg(''); setDDesc('')
+    setDTitle(''); setDImg(''); setDDesc(''); setDInstagramUrl('')
   }
 
   const handleDSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!dTitle || !dImg) { alert(t.admin.alertTitleImg); return }
-    if (editing?.type === 'design') {
-      setDesigns(designs.map(d => d.id === editing.id ? { ...d, title: dTitle, cat: dCat, img: dImg, desc: dDesc } : d))
-      cancelEditDesign()
-      return
+    if (dcType === 'design' && (!dTitle || !dImg)) { alert(t.admin.alertTitleImg); return }
+    if (dcType === 'content' && !dTitle) { alert(t.admin.alertTitleImg); return }
+    const data = { title: dTitle, cat: dCat, img: dImg, desc: dDesc, instagramUrl: dInstagramUrl }
+    if (dcType === 'design') {
+      if (editing?.type === 'design') {
+        setDesigns(designs.map(d => d.id === editing.id ? { ...d, ...data, id: d.id } : d))
+        cancelEditDesign()
+        return
+      }
+      setDesigns([{ id: 'd_' + Date.now(), ...data }, ...designs])
+    } else {
+      if (editing?.type === 'content') {
+        setContents(contents.map(c => c.id === editing.id ? { ...c, ...data, id: c.id } : c))
+        cancelEditDesign()
+        return
+      }
+      setContents([{ id: 'c_' + Date.now(), ...data }, ...contents])
     }
-    setDesigns([{ id: 'd_' + Date.now(), title: dTitle, cat: dCat, img: dImg, desc: dDesc }, ...designs])
-    setDTitle(''); setDImg(''); setDDesc('')
+    setDTitle(''); setDImg(''); setDDesc(''); setDInstagramUrl('')
+    setDCat(dcType === 'design' ? 'Branding' : 'Social Media')
   }
 
   /* ── WEBSITE FORM ── */
@@ -316,7 +354,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   /* ── GLOBAL ACTIONS ── */
   const handleExportAll = () => {
-    const data = { photos, videos, designs, websites }
+    const data = { photos, videos, designs, content: contents, websites }
     const a = document.createElement('a')
     a.href = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2))
     a.download = "portfolio_all_projects.json"
@@ -337,6 +375,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
           if (data.photos) setPhotos(data.photos)
           if (data.videos) setVideos(data.videos)
           if (data.designs) setDesigns(data.designs)
+          if (data.content) setContents(data.content)
           if (data.websites) setWebsites(data.websites)
           alert(t.admin.alertImportOk)
         } catch { alert(t.admin.alertImportBad) }
@@ -349,7 +388,8 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const handleResetAll = () => {
     if (!confirm(t.admin.confirmReset)) return
     setPhotos([]); setVideos([])
-    setDesigns([]); setWebsites([])
+    setDesigns([]); setContents([])
+    setWebsites([])
   }
 
   if (locked) {
@@ -506,17 +546,24 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
           <div className="admin-section">
             <form onSubmit={handleDSubmit} className="admin-form">
               <div className="admin-form-group">
+                <label>{t.admin.type}</label>
+                <div className="admin-type-group">
+                  <button type="button" className={`admin-type-btn ${dcType === 'design' ? 'active' : ''}`} onClick={() => { setDcType('design'); setDCat('Branding'); setEditing(null) }}>🎨 {t.dc.design}</button>
+                  <button type="button" className={`admin-type-btn ${dcType === 'content' ? 'active' : ''}`} onClick={() => { setDcType('content'); setDCat('Social Media'); setEditing(null) }}>📱 {t.dc.content}</button>
+                </div>
+              </div>
+              <div className="admin-form-group">
                 <label>{t.admin.titleField}</label>
                 <input type="text" required placeholder={t.admin.titlePlaceholder} value={dTitle} onChange={e => setDTitle(e.target.value)} />
               </div>
               <div className="admin-form-group">
                 <label>{t.admin.category}</label>
                 <select value={dCat} onChange={e => setDCat(e.target.value)}>
-                  {dCats.map(c => <option key={c}>{c}</option>)}
+                  {(dcType === 'design' ? designCats : contentCats).map(c => <option key={c}>{c}</option>)}
                 </select>
               </div>
               <div className="admin-form-group">
-                <label>{t.admin.image}</label>
+                <label>{t.admin.image} {dcType === 'content' && <em className="admin-opt">(opsional)</em>}</label>
                 <input type="file" accept="image/*" onChange={handleDFile} />
                 <input type="text" placeholder={t.admin.orUrl} value={dImg} onChange={e => setDImg(e.target.value)} style={{ marginTop: 8 }} />
                 {dImg && <img src={dImg} alt="preview" className="admin-preview" />}
@@ -525,16 +572,21 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                 <label>{t.admin.desc}</label>
                 <textarea rows={3} placeholder={t.admin.descPlaceholder} value={dDesc} onChange={e => setDDesc(e.target.value)} />
               </div>
+              <div className="admin-form-group">
+                <label>Instagram URL <em className="admin-opt">(opsional)</em></label>
+                <input type="text" placeholder="https://www.instagram.com/p/..." value={dInstagramUrl} onChange={e => setDInstagramUrl(e.target.value)} />
+                {dInstagramUrl && !getInstagramShortcode(dInstagramUrl) && <p className="admin-error-text">URL Instagram tidak valid, gunakan format: https://www.instagram.com/p/{'{shortcode}'}/</p>}
+              </div>
               <div className="admin-form-actions">
-                {editing?.type === 'design' && (
+                {(editing?.type === 'design' || editing?.type === 'content') && (
                   <button type="button" className="admin-cancel" onClick={cancelEditDesign}>{t.admin.cancelEdit}</button>
                 )}
-                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? t.admin.processing : editing?.type === 'design' ? t.admin.saveChanges : t.admin.addProject}</button>
+                <button type="submit" className="admin-submit" disabled={uploading}>{uploading ? t.admin.processing : (editing?.type === 'design' || editing?.type === 'content') ? t.admin.saveChanges : t.admin.addProject}</button>
               </div>
             </form>
 
             <div className="admin-list">
-              <h3>{t.admin.designContent} ({designs.length})</h3>
+              <h3>{t.dc.design} ({designs.length})</h3>
               <div className="admin-items">
                 {designs.map(d => (
                   <div key={d.id} className="admin-item">
@@ -542,6 +594,17 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                     <div><strong>{d.title}</strong><span>{d.cat}</span></div>
                     <button className="admin-edit-btn" onClick={() => startEditDesign(d)}>{t.admin.edit}</button>
                     <button onClick={() => setDesigns(designs.filter(x => x.id !== d.id))}>{t.admin.delete}</button>
+                  </div>
+                ))}
+              </div>
+              <h3>{t.dc.content} ({contents.length})</h3>
+              <div className="admin-items">
+                {contents.map(c => (
+                  <div key={c.id} className="admin-item">
+                    <img src={c.img} alt={c.title} />
+                    <div><strong>{c.title}</strong><span>{c.cat}</span></div>
+                    <button className="admin-edit-btn" onClick={() => startEditContent(c)}>{t.admin.edit}</button>
+                    <button onClick={() => setContents(contents.filter(x => x.id !== c.id))}>{t.admin.delete}</button>
                   </div>
                 ))}
               </div>
