@@ -60,27 +60,38 @@ function getThumbnail(url: string): string {
 }
 
 function compressImage(file: File, maxDim = 1280, quality = 0.75): Promise<string> {
+  // Batas aman agar satu gambar tidak menghabiskan kuota dokumen Firestore.
+  const MAX_DATA_URL_LENGTH = 260000
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => {
       const img = new Image()
       img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
-        const w = Math.max(1, Math.round(img.width * scale))
-        const h = Math.max(1, Math.round(img.height * scale))
         const canvas = document.createElement('canvas')
-        canvas.width = w
-        canvas.height = h
         const ctx = canvas.getContext('2d')
         if (!ctx) { reject(new Error('Canvas tidak didukung')); return }
-        ctx.drawImage(img, 0, 0, w, h)
-        let out: string
-        try {
-          out = canvas.toDataURL('image/webp', quality)
-        } catch {
-          out = canvas.toDataURL('image/jpeg', quality)
+
+        const render = (dim: number, q: number, type: string) => {
+          const scale = Math.min(1, dim / Math.max(img.width, img.height))
+          canvas.width = Math.max(1, Math.round(img.width * scale))
+          canvas.height = Math.max(1, Math.round(img.height * scale))
+          ctx.clearRect(0, 0, canvas.width, canvas.height)
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          try {
+            return canvas.toDataURL(type, q)
+          } catch {
+            return canvas.toDataURL('image/jpeg', q)
+          }
         }
-        if (out.length > 400000) out = canvas.toDataURL('image/jpeg', 0.6)
+
+        let out = render(maxDim, quality, 'image/webp')
+        if (out.length > MAX_DATA_URL_LENGTH) out = render(maxDim, quality, 'image/jpeg')
+        for (let q = 0.6; q >= 0.4 && out.length > MAX_DATA_URL_LENGTH; q -= 0.1) {
+          out = render(maxDim, q, 'image/jpeg')
+        }
+        for (let dim = 960; dim >= 640 && out.length > MAX_DATA_URL_LENGTH; dim -= 160) {
+          out = render(dim, 0.55, 'image/jpeg')
+        }
         resolve(out)
       }
       img.onerror = () => reject(new Error('Gagal membaca gambar'))
@@ -125,6 +136,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [contents, setContents] = useState<DesignProject[]>([])
   const [websites, setWebsites] = useState<WebsiteProject[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [editing, setEditing] = useState<{ type: 'photo' | 'video' | 'design' | 'content' | 'website'; id: string } | null>(null)
 
   // Load from Firestore on mount
@@ -141,7 +153,12 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     if (!loaded) return
-    saveProjects({ photos, videos, designs, content: contents, websites }).catch(console.error)
+    saveProjects({ photos, videos, designs, content: contents, websites })
+      .then(() => setSaveError(''))
+      .catch(err => {
+        console.error(err)
+        setSaveError(t.admin.saveFailed)
+      })
   }, [photos, videos, designs, contents, websites, loaded])
 
   /* ── FOTO & VIDEO FORM ── */
@@ -233,7 +250,6 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
   const [dImg, setDImg] = useState('')
   const [dDesc, setDDesc] = useState('')
   const [dInstagramUrl, setDInstagramUrl] = useState('')
-  const designCats = ['Branding', 'Graphic Design', 'Illustration', 'Typography', 'Poster', 'Logo']
   const contentCats = ['Social Media', 'Instagram Feed', 'Konten Edukasi', 'Konten Promosi', 'Carousel', 'Story']
 
   const handleDFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -280,7 +296,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
 
   const handleDSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (dcType === 'design' && (!dTitle || !dImg)) { alert(t.admin.alertTitleImg); return }
+    if (dcType === 'design' && !dImg) { alert(t.admin.alertDesignImg); return }
     if (dcType === 'content' && !dTitle) { alert(t.admin.alertTitleImg); return }
     const data = { title: dTitle, cat: dCat, img: dImg, desc: dDesc, instagramUrl: dInstagramUrl }
     if (dcType === 'design') {
@@ -289,7 +305,7 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
         cancelEditDesign()
         return
       }
-      setDesigns([{ id: 'd_' + Date.now(), ...data }, ...designs])
+      setDesigns([...designs, { id: 'd_' + Date.now(), ...data }])
     } else {
       if (editing?.type === 'content') {
         setContents(contents.map(c => c.id === editing.id ? { ...c, ...data, id: c.id } : c))
@@ -429,6 +445,8 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
+      {saveError && <div className="admin-save-error" role="alert">{saveError}</div>}
+
       <div className="admin-tabs">
         {(['foto-video', 'desain', 'website'] as AdminTab[]).map(tab => (
           <button key={tab} className={`admin-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>
@@ -552,31 +570,39 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
                   <button type="button" className={`admin-type-btn ${dcType === 'content' ? 'active' : ''}`} onClick={() => { setDcType('content'); setDCat('Social Media'); setEditing(null) }}>📱 {t.dc.content}</button>
                 </div>
               </div>
-              <div className="admin-form-group">
-                <label>{t.admin.titleField}</label>
-                <input type="text" required placeholder={t.admin.titlePlaceholder} value={dTitle} onChange={e => setDTitle(e.target.value)} />
-              </div>
-              <div className="admin-form-group">
-                <label>{t.admin.category}</label>
-                <select value={dCat} onChange={e => setDCat(e.target.value)}>
-                  {(dcType === 'design' ? designCats : contentCats).map(c => <option key={c}>{c}</option>)}
-                </select>
-              </div>
+              {dcType === 'content' && (
+                <>
+                  <div className="admin-form-group">
+                    <label>{t.admin.titleField}</label>
+                    <input type="text" required placeholder={t.admin.titlePlaceholder} value={dTitle} onChange={e => setDTitle(e.target.value)} />
+                  </div>
+                  <div className="admin-form-group">
+                    <label>{t.admin.category}</label>
+                    <select value={dCat} onChange={e => setDCat(e.target.value)}>
+                      {contentCats.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </>
+              )}
               <div className="admin-form-group">
                 <label>{t.admin.image} {dcType === 'content' && <em className="admin-opt">(opsional)</em>}</label>
                 <input type="file" accept="image/*" onChange={handleDFile} />
                 <input type="text" placeholder={t.admin.orUrl} value={dImg} onChange={e => setDImg(e.target.value)} style={{ marginTop: 8 }} />
                 {dImg && <img src={dImg} alt="preview" className="admin-preview" />}
               </div>
-              <div className="admin-form-group">
-                <label>{t.admin.desc}</label>
-                <textarea rows={3} placeholder={t.admin.descPlaceholder} value={dDesc} onChange={e => setDDesc(e.target.value)} />
-              </div>
-              <div className="admin-form-group">
-                <label>Instagram URL <em className="admin-opt">(opsional)</em></label>
-                <input type="text" placeholder="https://www.instagram.com/p/..." value={dInstagramUrl} onChange={e => setDInstagramUrl(e.target.value)} />
-                {dInstagramUrl && !getInstagramShortcode(dInstagramUrl) && <p className="admin-error-text">URL Instagram tidak valid, gunakan format: https://www.instagram.com/p/{'{shortcode}'}/</p>}
-              </div>
+              {dcType === 'content' && (
+                <>
+                  <div className="admin-form-group">
+                    <label>{t.admin.desc}</label>
+                    <textarea rows={3} placeholder={t.admin.descPlaceholder} value={dDesc} onChange={e => setDDesc(e.target.value)} />
+                  </div>
+                  <div className="admin-form-group">
+                    <label>Instagram URL <em className="admin-opt">(opsional)</em></label>
+                    <input type="text" placeholder="https://www.instagram.com/p/..." value={dInstagramUrl} onChange={e => setDInstagramUrl(e.target.value)} />
+                    {dInstagramUrl && !getInstagramShortcode(dInstagramUrl) && <p className="admin-error-text">URL Instagram tidak valid, gunakan format: https://www.instagram.com/p/{'{shortcode}'}/</p>}
+                  </div>
+                </>
+              )}
               <div className="admin-form-actions">
                 {(editing?.type === 'design' || editing?.type === 'content') && (
                   <button type="button" className="admin-cancel" onClick={cancelEditDesign}>{t.admin.cancelEdit}</button>
@@ -590,8 +616,8 @@ export default function AdminPanel({ onBack }: { onBack: () => void }) {
               <div className="admin-items">
                 {designs.map(d => (
                   <div key={d.id} className="admin-item">
-                    <img src={d.img} alt={d.title} />
-                    <div><strong>{d.title}</strong><span>{d.cat}</span></div>
+                    <img src={d.img} alt={d.title || 'Desain'} />
+                    <div><strong>{d.title || 'Desain'}</strong><span>{d.cat || 'Design'}</span></div>
                     <button className="admin-edit-btn" onClick={() => startEditDesign(d)}>{t.admin.edit}</button>
                     <button onClick={() => setDesigns(designs.filter(x => x.id !== d.id))}>{t.admin.delete}</button>
                   </div>

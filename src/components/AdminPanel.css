@@ -165,6 +165,18 @@
   border-color: #ff6b6b;
 }
 
+/* ── SAVE ERROR ── */
+.admin-save-error {
+  margin: 1rem 2rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(255,80,80,0.4);
+  border-radius: 8px;
+  background: rgba(255,80,80,0.1);
+  color: #ff8a8a;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+}
+
 /* ── TABS ── */
 .admin-tabs {
   display: flex;

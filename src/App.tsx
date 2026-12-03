@@ -95,29 +95,33 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
                 </div>
               </div>
 
-              <div className="generic-grid">
-                {(dcTab === 'design' ? designs : contents).map((item: any, i: number) => {
-                  const ig = item.instagramUrl?.match(/(?:instagram\.com\/(?:p|reel|tv)\/)([a-zA-Z0-9_-]+)/)
-                  const isContent = dcTab === 'content'
-                  return (
-                    <div key={item.id || i} className={`generic-card ${isContent ? 'generic-card-content' : ''}`}>
-                      <div className="generic-card-img-wrap">
-                        {ig ? (
-                          <div className="ig-embed-wrap">
+              {dcTab === 'design' ? (
+                <div className="design-stack">
+                  {designs.map((item: any, i: number) => {
+                    const ig = item.instagramUrl?.match(/(?:instagram\.com\/(?:p|reel|tv)\/)([a-zA-Z0-9_-]+)/)
+                    return (
+                      <div key={item.id || i} className="design-full-item">
+                        {item.img ? (
+                          <img
+                            src={item.img}
+                            alt={item.title || `Design ${i + 1}`}
+                            className="design-full-img"
+                            loading="lazy"
+                          />
+                        ) : ig ? (
+                          <div className="design-full-embed">
                             <iframe
                               src={`https://www.instagram.com/p/${ig[1]}/embed/`}
                               className="ig-embed"
-                              title={`Instagram ${item.title}`}
+                              title={`Instagram ${item.title || 'Design'}`}
                               loading="lazy"
                               scrolling="no"
                               allowTransparency
                               allowFullScreen
                             />
                           </div>
-                        ) : item.img ? (
-                          <img src={item.img} alt={item.title} className="generic-card-img" />
                         ) : (
-                          <div className="generic-card-placeholder">
+                          <div className="design-full-placeholder">
                             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                               <rect x="3" y="3" width="18" height="18" rx="5" ry="5" />
                               <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
@@ -125,16 +129,51 @@ function CategoryPage({ page, onBack }: { page: Exclude<Page, 'home' | 'admin'>;
                             </svg>
                           </div>
                         )}
-                        <span className="generic-card-tag">{item.cat}</span>
                       </div>
-                      <div className="generic-card-body">
-                        <h3 className="generic-card-title">{item.title}</h3>
-                        <p className="generic-card-desc">{item.desc}</p>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="generic-grid">
+                  {contents.map((item: any, i: number) => {
+                    const ig = item.instagramUrl?.match(/(?:instagram\.com\/(?:p|reel|tv)\/)([a-zA-Z0-9_-]+)/)
+                    return (
+                      <div key={item.id || i} className="generic-card generic-card-content">
+                        <div className="generic-card-img-wrap">
+                          {ig ? (
+                            <div className="ig-embed-wrap">
+                              <iframe
+                                src={`https://www.instagram.com/p/${ig[1]}/embed/`}
+                                className="ig-embed"
+                                title={`Instagram ${item.title}`}
+                                loading="lazy"
+                                scrolling="no"
+                                allowTransparency
+                                allowFullScreen
+                              />
+                            </div>
+                          ) : item.img ? (
+                            <img src={item.img} alt={item.title} className="generic-card-img" />
+                          ) : (
+                            <div className="generic-card-placeholder">
+                              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="5" ry="5" />
+                                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                              </svg>
+                            </div>
+                          )}
+                          <span className="generic-card-tag">{item.cat}</span>
+                        </div>
+                        <div className="generic-card-body">
+                          <h3 className="generic-card-title">{item.title}</h3>
+                          <p className="generic-card-desc">{item.desc}</p>
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
-              </div>
+                    )
+                  })}
+                </div>
+              )}
             </>
           )}
 
